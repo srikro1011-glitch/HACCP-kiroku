@@ -731,7 +731,8 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function soundOn(){return lsGet(SKEY,1)!==0;}
   document.addEventListener('pointerdown',function(){var C=window.AudioContext||window.webkitAudioContext;if(!C)return;try{if(!window.__seiriAC)window.__seiriAC=new C();if(window.__seiriAC.state==='suspended')window.__seiriAC.resume();}catch(e){}},true);
   function beep(n){var A=window.__seiriAC;if(!A||!soundOn())return;try{for(var i=0;i<(n||2);i++){var o=A.createOscillator(),g=A.createGain(),t=A.currentTime+i*0.35;o.type='sine';o.frequency.value=880;o.connect(g);g.connect(A.destination);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.4,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.25);o.start(t);o.stop(t+0.3);}}catch(e){}}
-  var BKEY='seiri-beep-'+DATE,SEENKEY='seiri-seen-'+DATE,NEWSKEY='seiri-news-'+DATE;
+  var BKEY='seiri-beep-'+DATE,SEENKEY='seiri-seen-'+DATE,NEWSKEY='seiri-news-'+DATE,NDKEY='seiri-nd-'+DATE;
+  function ndList(){return lsGet(NDKEY,[]);}function nid(x){return x.t+'|'+x.s;}
   // 新しい予約・キャンセル: 前に開いたとき（自動更新を含む）との差を出す
   (function diff(){var now={};uniqBoxes().forEach(function(b){var k=b.getAttribute('data-k'),p=k.split('|');now[k]=p[0]+' '+String(p[1]||'').split(' ')[0]+' 様 '+(p[2]||'')+'名（'+(b.classList.contains('park')?'一時置き':seatsOf(b.getAttribute('data-id')).join('+'))+'）';});
     var prev=lsGet(SEENKEY,null),news=lsGet(NEWSKEY,[]),add=0;
@@ -803,12 +804,12 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       h+=grp('la','la','未着',late.map(function(b){return '<button class="ch la" data-id="'+esc2(b.getAttribute('data-id'))+'">'+esc2(seatsOf(b.getAttribute('data-id')).join('+'))+' '+esc2(surname(b))+' 様 '+hm(+b.getAttribute('data-a'))+'</button>';}),'組');
       var fr=free.filter(function(f){return !f.nx;});
       h+='<span class="lb fr">いま空き '+emptyNow+'席</span>'+grp('fr','fr','30分以内に空く',fr.map(function(f){return '<span class="fs">'+esc2(f.s)+' '+hm(f.e)+'</span>';}),'席');}
-    news.forEach(function(x,i){h+='<span class="nw '+x.t+'">'+(x.t==='new'?'新しい予約':'食べログでキャンセル')+'（'+esc2(x.at)+'）：'+esc2(x.s)+'<button class="nx" data-i="'+i+'" aria-label="消す">×</button></span>';});
+    var nd=ndList();news.forEach(function(x,i){if(nd.indexOf(nid(x))>=0)return;h+='<span class="nw '+x.t+'">'+(x.t==='new'?'新しい予約':'食べログでキャンセル')+'（'+esc2(x.at)+'）：'+esc2(x.s)+'<button class="nx" data-i="'+i+'" aria-label="消す">×</button></span>';});
     h+='<span class="rt"><button class="und"'+(UNDO.length?'':' disabled')+'>↩ 1つ戻す</button>'+(today?'<button class="snd">'+(soundOn()?'🔔 音あり':'🔕 音なし')+'</button>':'')+'</span>';
     bar.innerHTML=h;}
   function onBar(ev){var t=ev.target.closest('button');if(!t)return;
     if(t.classList.contains('ch')){var b=boxesOf(t.getAttribute('data-id'))[0];if(b)openMenu(b);return;}
-    if(t.classList.contains('nx')){var a=lsGet(NEWSKEY,[]);a.splice(+t.getAttribute('data-i'),1);lsSet(NEWSKEY,a);tick();return;}
+    if(t.classList.contains('nx')){var a=lsGet(NEWSKEY,[]),x=a[+t.getAttribute('data-i')];if(x){var d=ndList();if(d.indexOf(nid(x))<0)d.push(nid(x));lsSet(NDKEY,d);}tick();shPush();return;}
     if(t.classList.contains('und')){undo();return;}
     if(t.classList.contains('tg')){var g=t.getAttribute('data-g'),O=window.__seiriOpen=window.__seiriOpen||{};O[g]=!O[g];tick();return;}
     if(t.classList.contains('snd')){lsSet(SKEY,soundOn()?0:1);if(soundOn())beep(1);tick();return;}}
@@ -818,7 +819,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function shPin(){return lsGet('seiri-pin','');}
   function rpc(fn,args){return fetch(SHU+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':SHK,'Authorization':'Bearer '+SHK,'Content-Type':'application/json'},body:JSON.stringify(args)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
   function items(){var o={};arrList().forEach(function(k){o['a:'+k]=1;});cxList().forEach(function(k){o['c:'+k]=1;});var t=tmGet();Object.keys(t).forEach(function(k){o['t:'+k]=t[k];});
-    var mv=lsGet(MKEY,{});Object.keys(mv).forEach(function(k){o['m:'+k]=mv[k];});lsGet(PKEY,[]).forEach(function(k){o['p:'+k]=1;});var f=fixGet();if(f)o.fix=f;var ad=addGet();Object.keys(ad).forEach(function(i){if(ad[i])o['x:'+i]=ad[i];});return o;}
+    var mv=lsGet(MKEY,{});Object.keys(mv).forEach(function(k){o['m:'+k]=mv[k];});lsGet(PKEY,[]).forEach(function(k){o['p:'+k]=1;});var f=fixGet();if(f)o.fix=f;var ad=addGet();Object.keys(ad).forEach(function(i){if(ad[i])o['x:'+i]=ad[i];});ndList().forEach(function(k){o['n:'+k]=1;});return o;}
   function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
   function syGet(){return lsGet(SYK,{rev:0,last:null});}
   function shSt(t,c){var e=document.getElementById('shSt');if(e){e.textContent=t;e.style.color=c||'#1e7a3c';}}
@@ -839,6 +840,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     if(c==='t'){var o=tmGet();if(v)o[key]=v;else delete o[key];tmSave(o);return 'lite';}
     if(c==='m'){var m=lsGet(MKEY,{});if(v)m[key]=v;else delete m[key];lsSet(MKEY,m);return 'full';}
     if(c==='x'){var ad=addGet();if(v)ad[key]=v;else delete ad[key];lsSet(ADDK,ad);return 'full';}
+    if(c==='n'){var d=ndList(),r=d.indexOf(key);if(v&&r<0)d.push(key);if(!v&&r>=0)d.splice(r,1);lsSet(NDKEY,d);return 'lite';}
     if(c==='p'){var p=lsGet(PKEY,[]),q=p.indexOf(key);if(v&&q<0)p.push(key);if(!v&&q>=0)p.splice(q,1);lsSet(PKEY,p);return 'full';}
     return '';}
   function lite(){document.querySelectorAll('.plot .bx').forEach(function(b){if(b.hasAttribute('data-a0'))setBoxTime(b,+b.getAttribute('data-a0'),+b.getAttribute('data-b0'));b.classList.remove('gone','tm');});
