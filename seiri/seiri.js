@@ -345,7 +345,7 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .hint{font-size:12px;color:#666}
 .edn{color:#b00;font-weight:bold;font-size:12px}
 .bx.arr{opacity:.3}
-#sp .mn{max-width:480px}#sp .mb{display:flex;flex-direction:column;gap:10px;margin-top:10px}#sp .mb button{font-size:19px;padding:14px;border-radius:10px;border:2px solid #999;background:#fff}#sp .mb .ok{background:#1e7a3c;border-color:#0f4d24;color:#fff}
+#sp .mn{max-width:480px}#sp .mb.mg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#sp .mb.mg button{min-height:88px;font-size:18px;font-weight:bold;padding:6px;line-height:1.25}#sp h3 .tl{font-size:17px;color:#1e5fa8;white-space:nowrap}#sp .mb{display:flex;flex-direction:column;gap:10px;margin-top:10px}#sp .mb button{font-size:19px;padding:14px;border-radius:10px;border:2px solid #999;background:#fff}#sp .mb .ok{background:#1e7a3c;border-color:#0f4d24;color:#fff}
 .rqb{margin-top:4px;border:2px solid #c45a00;border-radius:4px;padding:2px 6px;background:#fff8ef}.rqh{font-weight:bold;color:#c45a00;font-size:13px}.rqb table{border-collapse:collapse;width:100%}.rqb td{font-size:13px;padding:1px 6px;border-top:1px solid #eedcc8;vertical-align:top;white-space:nowrap}.rqb td:last-child{white-space:normal;width:100%}.rqb td.st{font-weight:bold}
 #sp{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px}
 #sp .cd{background:#fff;border-radius:10px;max-width:760px;width:100%;padding:14px 16px;font-size:15px;color:#222}
@@ -428,7 +428,7 @@ td.b{font-weight:bold}
 #alerts .fs{font-size:14px;background:#2b3a2d;border-radius:6px;padding:3px 8px}#alerts .tg{font-size:14px;font-weight:bold;padding:5px 10px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer}
 #alerts .nw{background:#fff8d6;color:#5a3d00;border-radius:8px;padding:4px 2px 4px 10px;font-size:14px;display:inline-flex;gap:4px;align-items:center}#alerts .nw.del{background:#ffe3e3;color:#8a0000}
 #alerts .nx{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:inherit;padding:2px 8px}
-#alerts .rt{margin-left:auto;display:flex;gap:6px}
+#alerts .rt{margin-left:auto;display:flex;gap:6px}#alerts .rt button.adda{background:#ff6d00;border-color:#ff6d00;font-size:17px;padding:8px 16px}#alerts .nxa{font-size:14px;font-weight:bold;padding:5px 12px;border-radius:8px;border:2px solid #fff8d6;background:transparent;color:#fff8d6;cursor:pointer}#addBtn{display:none}
 #alerts .rt button{font-size:14px;padding:6px 12px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font-weight:bold;cursor:pointer}
 #alerts .rt button:disabled{opacity:.35;cursor:default}
 @keyframes blinkSo{50%{box-shadow:0 0 0 5px #ff8c00}}@keyframes blinkLa{50%{box-shadow:0 0 0 5px #e53935}}
@@ -451,7 +451,7 @@ td.b{font-weight:bold}
 @media print{.y4{break-before:page;page-break-before:always;margin-top:0}.y4 .hint4{display:none}.y4 .cl4{flex-wrap:wrap;overflow:visible;gap:4px}.y4 .sl{flex:0 0 calc(11.11% - 4px);box-sizing:border-box;padding:2px;gap:2px;break-inside:avoid;border-width:1px}.y4 .sl.now,.y4 .sl.next{background:#fff;border-color:#ddd}.y4 .tm{font-size:16px}.y4 .tm small{font-size:10px}.y4 .ar{font-size:10px}.y4 .sc{font-size:13px;min-height:0;padding:1px 3px;border-width:2px;border-radius:5px}.y4 .sc small{font-size:9px}.y4 .sc.late{box-shadow:none}}
 @media print{#alerts,.nowl{display:none!important}.bx.soon,.bx.late{animation:none;box-shadow:none}.bigt tr.nowr td,.bigt tr.nextr td{background:none}.bigt tr.nowr td:first-child::after,.bigt tr.nextr td:first-child::after{content:none}}
 </style></head><body>
-<div class="bar">${norm.navJs ? `<button class="sec" onclick="${norm.navJs}(-1)">◀ 前の日</button><button class="sec" onclick="${norm.navJs}(0)">今日</button><button class="sec" onclick="${norm.navJs}(1)">次の日 ▶</button><input type="date" value="${norm.date}" onchange="${norm.navJs}(this.value)" style="font-size:15px;padding:4px">` : ''}<button onclick="window.print()">PDFにする／印刷</button><button id="fixBtn" style="background:#c62828">この席で確定</button><button class="sec" id="unfixBtn" style="display:none">確定をやめて組み直す</button><span id="fixNote" style="font-weight:bold;color:#c62828"></span><button class="sec" id="undoBtn" style="display:none" onclick="${norm.navJs ? norm.navJs + '(\'' + norm.date + '\')' : 'location.reload()'}">動かしたのを元に戻す</button><span class="hint">予約の枠をタップ →「ご来店しました」で薄くなります／「席を変える」で席の移動・追加・減らす、「お帰りになりました」「時間を変える」「キャンセル」もここからできます。長押しでつかんで動かすこともできます</span><button id="addBtn" style="background:#ff6d00">＋新規のお客さん</button><span id="upd"></span><button class="sec" id="shBtn">🔗 共有</button><span id="shSt" style="font-weight:bold"></span><button class="sec" onclick="${norm.reloadJs || 'location.reload()'}">${norm.child ? '読み直す' : '食べログノートに戻る'}</button></div>
+<div class="bar">${norm.navJs ? `<button class="sec" onclick="${norm.navJs}(-1)">◀ 前の日</button><button class="sec" onclick="${norm.navJs}(0)">今日</button><button class="sec" onclick="${norm.navJs}(1)">次の日 ▶</button><input type="date" value="${norm.date}" onchange="${norm.navJs}(this.value)" style="font-size:15px;padding:4px">` : ''}<button onclick="window.print()">PDFにする／印刷</button><button id="fixBtn" style="background:#c62828">この席で確定</button><button class="sec" id="unfixBtn" style="display:none">確定をやめて組み直す</button><span id="fixNote" style="font-weight:bold;color:#c62828"></span><button class="sec" id="undoBtn" style="display:none" onclick="${norm.navJs ? norm.navJs + '(\'' + norm.date + '\')' : 'location.reload()'}">動かしたのを元に戻す</button><span class="hint">予約の枠をタップ →「ご来店」で薄くなります／「席を変える」で席の移動・追加・減らす、「お帰り」「時間を変える」「キャンセル」もここからできます。長押しでつかんで動かすこともできます</span><button id="addBtn" style="background:#ff6d00">＋新規のお客さん</button><span id="upd"></span><button class="sec" id="shBtn">🔗 共有</button><span id="shSt" style="font-weight:bold"></span><button class="sec" onclick="${norm.reloadJs || 'location.reload()'}">${norm.child ? '読み直す' : '食べログノートに戻る'}</button></div>
 ${noSeat.length ? `<div style="background:#ffe9e9;border:2px solid #d00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#900;line-height:1.6">⚠ 席が決まっていない予約（未配席）${noSeat.length}組：${noSeat.map(b => esc(b.from.slice(0, 5)) + ' ' + esc(b.name.split(' ')[0]) + '様 ' + b.n + '名').join('　／　')}<br><span style="font-weight:normal;font-size:13px">下の表には入っていません。食べログノートで席を入れると表に出ます。</span></div>` : ''}<h1>① カウンター　${mo}月${da}日（${wd}）${arrange ? '' : '<span style="font-size:15px;color:#c45a00">　食べログのまま（並べ直しは当日だけ）</span>'}</h1>
 <div class="meta">${live.length}組 ${people}名　／　${esc(norm.made || '')} 時点の食べログノートから作成${norm.autoNote ? '（' + esc(norm.autoNote) + '）' : ''}　／　${arrange ? 'カウンターは時間そのまま・隣同士に並べ直し済み（食べログ側は書き換えていません）' : 'カウンターも食べログの席のままです'}</div>
 ${ok ? '' : '<div class="ng">※ この日はカウンターがいっぱいで、全員を隣同士に並べきれませんでした。赤い枠は元の席のままです。</div>'}
@@ -465,13 +465,12 @@ ${chart(tGrid, tHtml, tSeats.length, 'pt', arrRow(live.filter(b => seatsNow(b).s
 <div class="pg"></div>
 <h1 class="big1">③ 時間別の来店人数　${mo}月${da}日（${wd}）　${live.length}組 ${people}名</h1>
 <div class="cols"><div class="c1">
-<div class="flow">①点火したらすぐ、次の時間の釜を数だけ用意 → 米をすり切り1杯入れて置く（冷蔵庫の島ごとに時間を分ける）　②点火10分前に水225cc → 蓋をして炊飯台へ　③時間が来たら厨房に声をかけて点火</div><table class="bigt"><tr><th>来店</th><th>組</th><th>大人</th><th>子ども</th><th>合計</th><th class="memo">メモ（正の字・追加・気づいたこと）</th></tr>${hourRows}</table>
+<table class="bigt"><tr><th>来店</th><th>組</th><th>大人</th><th>子ども</th><th>合計</th><th class="memo">メモ（正の字・追加・気づいたこと）</th></tr>${hourRows}</table>
 <div class="note">大人＝その30分に来る大人の人数＝炊く個数／子ども＝子どもの人数（炊く数には入れません）／合計＝大人＋子ども</div>
 </div><div class="c3">
 <h2>要望・メモのある予約（${reqs.length}組）</h2>
 ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人数</th><th>席</th><th>内容</th></tr>${reqRows}</table>` : '<div class="meta">ありません</div>'}
 </div></div>
-<div class="y4"><h1 class="big1">④ 時間ごとの来店予定（どの席に来るか）</h1><p class="hint4">席の番号を押すと「ご来店しました」になって薄くなり、上の①②の枠も同じく薄くなります。もう一度押すと取り消せます。左右にずらすと、ほかの時間も見られます。</p><div id="yotei"></div></div>
 <script>
 (function(){
   var DATE='${norm.date}',T0=${t0},T1=${t1},MADE='${esc(norm.made || '')}',CHILD=${norm.child ? 1 : 0},C2T='${C2T}',BLK=${JSON.stringify(norm.seats.filter(s => s.blocked).map(s => s.name))};
@@ -641,8 +640,9 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var old=document.getElementById('sp');if(old)old.parentNode.removeChild(old);
     var sp=document.createElement('div');sp.id='sp';sp.dataset.t=Date.now();
     var e=function(x){return String(x).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});};
-    sp.innerHTML='<div class="cd mn"><h3>'+e(nm)+' 様　'+p+'名　'+e(tt)+'</h3><p class="sm">席: '+e(seatsOf(id).join('+'))+(came?'　<b style="color:#1e7a3c">来店済み</b>':'')+'</p>'+(tel?'<a class="tel" href="tel:'+e(tel.replace(/[^0-9+]/g,''))+'">📞 '+e(tel)+'（押すと電話）</a>':'<p class="sm">電話番号: 登録なし</p>')+(q?'<p class="sm" style="color:#c45a00">要望: '+e(q)+'</p>':'')
-      +'<div class="mb"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を取り消す':'ご来店しました')+'</button><button class="gone1">お帰りになりました（今の時刻で枠を終わらせる）</button>'+(isToday()?'<button class="ext1">お帰りを15分のばす</button>':'')+'<button class="tm1">時間を変える（来店・お帰りの時刻）</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの時間に戻す</button>':'')+(manIdOf(k)?'<button class="del1" style="color:#c00000;border-color:#c00000">この枠を消す（整理表で足した枠）</button>':'')+(manIdOf(k)?'<button class="ed1">名前・メモを直す</button>':'')+'<button class="seat">席を変える・席を減らす／足す</button><button class="park1">一時置きにする（いったんよけて、あとで席を選ぶ）</button><button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを取り消す':'キャンセルにする（来なかった・時間切れ）')+'</button><button class="cx">閉じる</button></div></div>';
+    var tt2=String(tt).replace(/(\\d\\d:\\d\\d):\\d\\d/g,'$1');
+    sp.innerHTML='<div class="cd mn"><h3>'+e(nm)+' 様　'+p+'名　'+e(tt2)+(tel?'　<span class="tl">📞 '+e(tel)+'</span>':'')+'</h3><p class="sm">席: '+e(seatsOf(id).join('+'))+(came?'　<b style="color:#1e7a3c">来店済み</b>':'')+'</p>'+(q?'<p class="sm" style="color:#c45a00">'+e(q)+'</p>':'')
+      +'<div class="mb mg"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を<br>取り消す':'ご来店')+'</button><button class="gone1">お帰り</button>'+'<button class="tm1">時間を<br>変える</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの<br>時間に戻す</button>':'')+'<button class="seat">席を<br>変える</button><button class="park1">一時置き</button>'+(manIdOf(k)?'<button class="ed1">名前・メモ<br>を直す</button><button class="del1" style="color:#c00000;border-color:#c00000">この枠を<br>消す</button>':'')+'<button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを<br>取り消す':'キャンセル')+'</button><button class="cx">閉じる</button></div></div>';
     document.body.appendChild(sp);
     sp.addEventListener('click',function(ev){var t=ev.target.closest('button');if(ev.target===sp&&Date.now()-sp.dataset.t<600)return;
       if(ev.target===sp||(t&&t.classList.contains('cx'))){sp.parentNode.removeChild(sp);return;}if(!t)return;
@@ -800,7 +800,6 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(hit>=0){rows[hit].classList.add('nowr');if(rows[hit+1])rows[hit+1].classList.add('nextr');}
       else{var nx=rows.filter(function(r){return +r.getAttribute('data-m')>n;})[0];if(nx)nx.classList.add('nextr');}}
     r4();
-    if(!today&&!news.length&&!UNDO.length){bar.innerHTML='';return;}
     var h='';
     if(today){h+='<b class="clk">'+hm(n)+'</b>';
       var OP=window.__seiriOpen=window.__seiriOpen||{};
@@ -810,12 +809,15 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       h+=grp('la','la','未着',late.map(function(b){return '<button class="ch la" data-id="'+esc2(b.getAttribute('data-id'))+'">'+esc2(seatsOf(b.getAttribute('data-id')).join('+'))+' '+esc2(surname(b))+' 様 '+hm(+b.getAttribute('data-a'))+'</button>';}),'組');
       var fr=free.filter(function(f){return !f.nx;});
       h+='<span class="lb fr">いま空き '+emptyNow+'席</span>'+grp('fr','fr','30分以内に空く',fr.map(function(f){return '<span class="fs">'+esc2(f.s)+' '+hm(f.e)+'</span>';}),'席');}
-    var nd=ndList();news.forEach(function(x,i){if(nd.indexOf(nid(x))>=0)return;h+='<span class="nw '+x.t+'">'+(x.t==='new'?'新しい予約':'食べログでキャンセル')+'（'+esc2(x.at)+'）：'+esc2(x.s)+'<button class="nx" data-i="'+i+'" aria-label="消す">×</button></span>';});
-    h+='<span class="rt"><button class="und"'+(UNDO.length?'':' disabled')+'>↩ 1つ戻す</button>'+(today?'<button class="snd">'+(soundOn()?'🔔 音あり':'🔕 音なし')+'</button>':'')+'</span>';
+    var nd=ndList(),nvis=0;news.forEach(function(x,i){if(nd.indexOf(nid(x))>=0)return;nvis++;h+='<span class="nw '+x.t+'">'+(x.t==='new'?'新しい予約':'食べログでキャンセル')+'（'+esc2(x.at)+'）：'+esc2(x.s)+'<button class="nx" data-i="'+i+'" aria-label="消す">×</button></span>';});
+    if(nvis>1)h+='<button class="nxa">通知をまとめて消す</button>';
+    h+='<span class="rt"><button class="adda">＋新規のお客さん</button><button class="und"'+(UNDO.length?'':' disabled')+'>↩ 1つ戻す</button>'+(today?'<button class="snd">'+(soundOn()?'🔔 音あり':'🔕 音なし')+'</button>':'')+'</span>';
     bar.innerHTML=h;}
   function onBar(ev){var t=ev.target.closest('button');if(!t)return;
     if(t.classList.contains('ch')){var b=boxesOf(t.getAttribute('data-id'))[0];if(b)openMenu(b);return;}
     if(t.classList.contains('nx')){var a=lsGet(NEWSKEY,[]),x=a[+t.getAttribute('data-i')];if(x){var d=ndList();if(d.indexOf(nid(x))<0)d.push(nid(x));lsSet(NDKEY,d);}tick();shPush();return;}
+    if(t.classList.contains('nxa')){var d2=ndList();lsGet(NEWSKEY,[]).forEach(function(x){if(d2.indexOf(nid(x))<0)d2.push(nid(x));});lsSet(NDKEY,d2);tick();shPush();return;}
+    if(t.classList.contains('adda')){addOpen();return;}
     if(t.classList.contains('und')){undo();return;}
     if(t.classList.contains('tg')){var g=t.getAttribute('data-g'),O=window.__seiriOpen=window.__seiriOpen||{};O[g]=!O[g];tick();return;}
     if(t.classList.contains('snd')){lsSet(SKEY,soundOn()?0:1);if(soundOn())beep(1);tick();return;}}
