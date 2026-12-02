@@ -215,8 +215,8 @@ function seiriBuild(norm) {
     const r0 = top / RH, rn = h / RH;
     cls = cls === 'warn' ? 'warn' : (b.n <= 1 ? 'p1' : b.n === 2 ? 'p2' : 'p3');
     if (isSame(b)) cls += ' same';
-    return `<div class="bx ${cls}${rn > 1 ? ' tall' : ''}" data-id="${b.id}" data-k="${esc(b.from + '|' + b.name + '|' + b.n)}" data-q="${esc((b.req || '') + (b.memo ? ' ／メモ: ' + b.memo : ''))}" data-a="${toM(b.from)}" data-b="${toM(b.to)}" data-t="${esc(b.from + '〜' + b.to)}" data-r="${r0}" data-s="${rn}" data-p="${b.n}" data-fn="${esc(b.name.replace(/\s+/g, ' ').trim())}" data-tel="${esc(b.tel || '')}" style="left:calc(${pc(toM(b.from))} + 1px);top:calc(${pr(r0)} + 2px);width:calc(${pc(t0 + toM(b.to) - toM(b.from))} - 3px);height:calc(${pr(rn)} - 4px)">
-      <span class="nm">${esc(b.name.split(' ')[0])}</span><span class="pp">${b.n}名</span>${b.req ? '<span class="rq">★</span>' : ''}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
+    return `<div class="bx ${cls}${rn > 1 ? ' tall' : ''}" data-id="${b.id}" data-k="${esc(b.from + '|' + b.name + '|' + b.n)}" data-q="${esc((b.req || '') + (b.memo ? (b.req ? ' ／' : '') + 'メモ: ' + b.memo : ''))}" data-a="${toM(b.from)}" data-b="${toM(b.to)}" data-t="${esc(b.from + '〜' + b.to)}" data-r="${r0}" data-s="${rn}" data-p="${b.n}" data-fn="${esc((b.dn || b.name).replace(/\s+/g, ' ').trim())}" data-tel="${esc(b.tel || '')}" style="left:calc(${pc(toM(b.from))} + 1px);top:calc(${pr(r0)} + 2px);width:calc(${pc(t0 + toM(b.to) - toM(b.from))} - 3px);height:calc(${pr(rn)} - 4px)">
+      <span class="nm">${esc((b.dn || b.name).split(' ')[0])}</span><span class="pp">${b.n}名</span>${b.req || (b.manual && b.memo) ? '<span class="rq">★</span>' : ''}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
   }
   function arrRow(list) { // 30分ごと・1時間ごとの来店人数と合計（時間の下にそろえる）
     const sum = (f, w) => list.filter(b => toM(b.from) >= f && toM(b.from) < f + w).reduce((a, b) => a + b.n, 0);
@@ -532,7 +532,8 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var groups=[];document.querySelectorAll('.plot').forEach(function(pl){groups.push({lab:pl.classList.contains('pc')?'カウンター':'テーブル・個室',rows:rowsOf(pl)});});
     var sp=document.createElement('div');sp.id='sp';sp.dataset.t=Date.now();var n=2,sel=[];
     var h='<div class="cd ad"><h3>＋新規のお客さん</h3><p class="sm">整理表にだけ枠を足します（食べログノートには入りません）。共有中のタブレットにも出ます。</p>'
-      +'<label>お名前</label><input id="adN" value="新規" autocomplete="off">'
+      +'<label>お名前</label><input id="adN" value="" placeholder="お名前（例：やまだ）" autocomplete="off">'
+      +'<label>メモ</label><input id="adM" value="" placeholder="例：電話予約・誕生日・子ども椅子" autocomplete="off">'
       +'<label>人数</label><div class="nb">'+[1,2,3,4,5,6,7,8].map(function(i){return '<button class="np'+(i===n?' on':'')+'" data-n="'+i+'">'+i+'名</button>';}).join('')+'</div>'
       +'<div class="row2"><div><label>来店時刻</label><select id="adA">'+opts+'</select></div><div><label>いる時間</label><select id="adL"><option value="60">60分</option><option value="90" selected>90分</option><option value="120">120分</option></select></div></div>'
       +'<label>席（タップで選ぶ・いくつでも。点線は同じ時間に別の予約）</label>';
@@ -554,11 +555,15 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
         var tt=span();if(!clashOk(clashes('',all,tt[0],tt[1])))return;
         var nm=(sp.querySelector('#adN').value||'').replace(/\\s+/g,' ').trim()||'新規',a=addGet(),fr=hm(tt[0])+':00',base=nm,c=2,keys={};
         uniqBoxes().forEach(function(b){keys[b.getAttribute('data-k')]=1;});while(keys[fr+'|'+nm+'|'+n]){nm=base+c;c++;}
-        var id='m'+Date.now().toString(36),before=items();a[id]={from:fr,to:hm(tt[1])+':00',name:nm,n:n,seats:all};lsSet(ADDK,a);
+        var id='m'+Date.now().toString(36),before=items();a[id]={from:fr,to:hm(tt[1])+':00',name:nm,n:n,seats:all};var mm=(sp.querySelector('#adM').value||'').trim();if(mm)a[id].memo=mm;lsSet(ADDK,a);
         var mv=lsGet(MKEY,{});mv[fr+'|'+nm+'|'+n]=all.slice().sort();lsSet(MKEY,mv);
         UNDO.push({b:before,a:items()});if(UNDO.length>20)UNDO.shift();sp.parentNode.removeChild(sp);
         shPush();if(window.__seiriRedraw)window.__seiriRedraw();}});}
   document.getElementById('addBtn').onclick=addOpen;
+  function addEdit(k){var id=manIdOf(k);if(!id)return;var a=addGet(),x=a[id];if(!x)return;
+    var nn=window.prompt('お名前',x.dn||x.name||'');if(nn===null)return;var mm=window.prompt('メモ（例：電話予約・誕生日・子ども椅子）',x.memo||'');if(mm===null)return;
+    var before=items();nn=nn.replace(/\\s+/g,' ').trim();mm=mm.trim();if(nn&&nn!==x.name)x.dn=nn;else delete x.dn;if(mm)x.memo=mm;else delete x.memo;a[id]=x;lsSet(ADDK,a);
+    UNDO.push({b:before,a:items()});if(UNDO.length>20)UNDO.shift();shPush();if(window.__seiriRedraw)window.__seiriRedraw();}
   function addDel(k,nm){var id=manIdOf(k);if(!id)return;if(!confirm(nm+' 様の枠を消しますか？（整理表で足した枠です）'))return;
     var before=items(),a=addGet();delete a[id];lsSet(ADDK,a);var mv=lsGet(MKEY,{});delete mv[k];lsSet(MKEY,mv);
     UNDO.push({b:before,a:items()});shPush();if(window.__seiriRedraw)window.__seiriRedraw();}
@@ -637,7 +642,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var sp=document.createElement('div');sp.id='sp';sp.dataset.t=Date.now();
     var e=function(x){return String(x).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});};
     sp.innerHTML='<div class="cd mn"><h3>'+e(nm)+' 様　'+p+'名　'+e(tt)+'</h3><p class="sm">席: '+e(seatsOf(id).join('+'))+(came?'　<b style="color:#1e7a3c">来店済み</b>':'')+'</p>'+(tel?'<a class="tel" href="tel:'+e(tel.replace(/[^0-9+]/g,''))+'">📞 '+e(tel)+'（押すと電話）</a>':'<p class="sm">電話番号: 登録なし</p>')+(q?'<p class="sm" style="color:#c45a00">要望: '+e(q)+'</p>':'')
-      +'<div class="mb"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を取り消す':'ご来店しました')+'</button><button class="gone1">お帰りになりました（今の時刻で枠を終わらせる）</button>'+(isToday()?'<button class="ext1">お帰りを15分のばす</button>':'')+'<button class="tm1">時間を変える（来店・お帰りの時刻）</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの時間に戻す</button>':'')+(manIdOf(k)?'<button class="del1" style="color:#c00000;border-color:#c00000">この枠を消す（整理表で足した枠）</button>':'')+'<button class="seat">席を変える・席を減らす／足す</button><button class="park1">一時置きにする（いったんよけて、あとで席を選ぶ）</button><button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを取り消す':'キャンセルにする（来なかった・時間切れ）')+'</button><button class="cx">閉じる</button></div></div>';
+      +'<div class="mb"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を取り消す':'ご来店しました')+'</button><button class="gone1">お帰りになりました（今の時刻で枠を終わらせる）</button>'+(isToday()?'<button class="ext1">お帰りを15分のばす</button>':'')+'<button class="tm1">時間を変える（来店・お帰りの時刻）</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの時間に戻す</button>':'')+(manIdOf(k)?'<button class="del1" style="color:#c00000;border-color:#c00000">この枠を消す（整理表で足した枠）</button>':'')+(manIdOf(k)?'<button class="ed1">名前・メモを直す</button>':'')+'<button class="seat">席を変える・席を減らす／足す</button><button class="park1">一時置きにする（いったんよけて、あとで席を選ぶ）</button><button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを取り消す':'キャンセルにする（来なかった・時間切れ）')+'</button><button class="cx">閉じる</button></div></div>';
     document.body.appendChild(sp);
     sp.addEventListener('click',function(ev){var t=ev.target.closest('button');if(ev.target===sp&&Date.now()-sp.dataset.t<600)return;
       if(ev.target===sp||(t&&t.classList.contains('cx'))){sp.parentNode.removeChild(sp);return;}if(!t)return;
@@ -649,6 +654,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(t.classList.contains('tm1')){sp.parentNode.removeChild(sp);openTime(bx);return;}
       if(t.classList.contains('ext1')){var a2=+bx.getAttribute('data-a'),e2=Math.min(T1,+bx.getAttribute('data-b')+15);if(!clashOk(clashes(id,seatsOf(id),a2,e2)))return;sp.parentNode.removeChild(sp);timeSet(id,k,a2,e2,0);return;}
       if(t.classList.contains('del1')){sp.parentNode.removeChild(sp);addDel(k,nm);return;}
+      if(t.classList.contains('ed1')){sp.parentNode.removeChild(sp);addEdit(k);return;}
       if(t.classList.contains('park1')){sp.parentNode.removeChild(sp);parkSet(id,true);return;}
       if(t.classList.contains('cx1')){var c=cxList(),j=c.indexOf(k);
         if(j<0){if(!confirm(nm+' 様（'+tt+'）をキャンセルにしますか？\\n赤い枠で残り、この席は空いている扱いになります。食べログの予約は変わりません。'))return;c.push(k);}else c.splice(j,1);
