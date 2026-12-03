@@ -500,7 +500,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function clashes(id,seats,a,e){var out=[];document.querySelectorAll('.plot .bx').forEach(function(o){if(o.getAttribute('data-id')===id||o.classList.contains('cxl')||o.classList.contains('park'))return;
     var oa=+o.getAttribute('data-a'),oe=+o.getAttribute('data-b');if(!(oa<e&&a<oe))return;
     if(seatsOfBox(o).some(function(n){return seats.indexOf(n)>=0;})){var nm=((o.querySelector('.nm')||{}).textContent||'')+' 様（'+o.getAttribute('data-t')+(o.classList.contains('arr')?'・来店済み':'')+'）';if(out.indexOf(nm)<0)out.push(nm);}});return out;}
-  function capOf(x){if(/^C\\d+$/.test(x))return 1;if(/^T[1-9]$/.test(x))return 2;if(/^T\\d+$/.test(x))return 4;return 99;}
+  function capOf(x){if(/^C\\d+$/.test(x))return 1;if(/^T[1-9]$/.test(x))return 2;if(/^T1[6-8]$/.test(x))return 5;if(/^T\\d+$/.test(x))return 4;return 99;}
   function capOk(seats,n){var c=seats.reduce(function(s,x){return s+capOf(x);},0);return c>=n||window.confirm(n+'名なのに、えらんだ席は'+c+'名分です（'+seats.join('+')+'）。\\nこのままでいいですか？');}
   function clashOk(list){return !list.length||window.confirm('この席は\\n'+list.join('\\n')+'\\nと時間がかぶっています。このまま置いて大丈夫ですか？');}
   function rowsOf(pl){return pl.getAttribute('data-rows').split('|');}
@@ -611,11 +611,13 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       var bz={};document.querySelectorAll('.plot .bx').forEach(function(o){var oi=o.getAttribute('data-id');if(oi===id||wait[oi]||o.classList.contains('cxl')||o.classList.contains('park'))return;var oa=+o.getAttribute('data-a'),oe=+o.getAttribute('data-b');if(oa<e&&a<oe)seatsOfBox(o).forEach(function(x){bz[x]=1;});});
       var ok=function(x){return !bz[x]&&BLK.indexOf(x)<0&&x!=='T16'&&rowsC.concat(rowsT).indexOf(x)>=0;};
       var q=b.getAttribute('data-q')||'',isC=cur0.every(function(x){return rowsC.indexOf(x)>=0;}),wantC=/カウンター/.test(q)&&!/テーブル/.test(q),want=null;
-      var allT2=cur0.length&&cur0.every(function(x){return T2.indexOf(x)>=0;}),enough=isC?cur0.length>=n:(allT2?cur0.length>=Math.ceil(n/2):true);
+      var allT2=cur0.length&&cur0.every(function(x){return T2.indexOf(x)>=0;}),enough=isC?cur0.length>=n:cur0.reduce(function(t,x){return t+capOf(x);},0)>=n;
       if(cur0.length&&enough&&cur0.every(function(x){return !bz[x];}))want=cur0;
       if(!want&&!isC&&allT2&&(cur0.length>1||n>2)){var L=Math.max(cur0.length,Math.ceil(n/2));BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L<=bl.length;st++){var c=bl.slice(st,st+L);if(c.every(ok))want=c;}});}
       if(!want&&n<=4&&(!isC||(C2T==='want'&&/テーブル/.test(q)))){var pool=n<=2?T2.concat(T4):T4;for(var i=0;i<pool.length;i++)if(ok(pool[i])){want=[pool[i]];break;}
         if(!want&&n>2){var L2=Math.ceil(n/2);BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L2<=bl.length;st++){var c=bl.slice(st,st+L2);if(c.every(ok))want=c;}});}}
+      if(!want&&!isC&&n===5){var P5=['T16','T17','T18'];for(var i5=0;i5<P5.length;i5++)if(ok(P5[i5])){want=[P5[i5]];break;}}
+      if(!want&&!isC&&n>=6&&n<=8){var P6=['T10','T11','T12','T13','T14','T15','T16','T17','T18'].filter(ok);if(P6.length>=2){for(var i6=0;!want&&i6+1<P6.length;i6++){if(+P6[i6+1].slice(1)===+P6[i6].slice(1)+1)want=[P6[i6],P6[i6+1]];}if(!want)want=[P6[0],P6[1]];}}
       if(!want&&isC){var need=Math.max(1,Math.min(n,rowsC.length)),best=null,o0=rowsC.indexOf(cur0[0]);
         for(var st=0;st+need<=rowsC.length;st++){var c=rowsC.slice(st,st+need);if(!c.every(ok))continue;
           var sc=(st===0||ok(rowsC[st-1])?1:0)+(st+need===rowsC.length||ok(rowsC[st+need])?1:0),d=o0>=0?Math.abs(st-o0):st;
