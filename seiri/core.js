@@ -26,7 +26,7 @@ function seiriBuild(norm) {
     const inPool = b => b.seats.length && b.seats.every(n => POOL.includes(n));
     const fixed = live.filter(b => !inPool(b) && b.seats.some(n => POOL.includes(n)))
       .map(b => ({ s: toM(b.from), e: toM(b.to), idx: b.seats.map(n => POOL.indexOf(n)).filter(i => i >= 0) }));
-    const tb = live.filter(inPool).map(b => ({ b, s: toM(b.from), e: toM(b.to), k: b.seats.length, orig: b.seats.map(n => POOL.indexOf(n)) }))
+    const tb = live.filter(inPool).map(b => ({ b, s: toM(b.from), e: toM(b.to), k: Math.max(b.seats.length, Math.ceil(b.n / 2)), orig: b.seats.map(n => POOL.indexOf(n)) }))
       .sort((a, c) => c.k - a.k || a.s - c.s);
     const pl = [];
     const busy = (i, x) => fixed.some(f => f.s < x.e && x.s < f.e && f.idx.includes(i)) || pl.some(p => p.x.s < x.e && x.s < p.x.e && p.at.includes(i));
@@ -87,7 +87,7 @@ function seiriBuild(norm) {
   const cSeats = norm.seats.filter(s => isCounter(s) && (!s.blocked || used.has(s.name))).map(s => s.name);
   const N = cSeats.length;
   const cBook = live.filter(b => !toT.has(b) && b.seats.some(n => cSeats.includes(n)))
-    .map((b, i) => ({ ...b, s: toM(b.from), e: toM(b.to), k: Math.min(b.n, b.seats.length) || 1, orig: b.seats.map(n => cSeats.indexOf(n)), key: i }))
+    .map((b, i) => ({ ...b, s: toM(b.from), e: toM(b.to), k: Math.max(1, Math.min(b.n, N)), orig: b.seats.map(n => cSeats.indexOf(n)), key: i }))
     .sort((a, b) => a.s - b.s || b.k - a.k || Math.min(...a.orig) - Math.min(...b.orig));
   const placed = []; // {b, start}
   const overlaps = (a, b) => a.s < b.e && b.s < a.e;
@@ -609,10 +609,12 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       var bz={};document.querySelectorAll('.plot .bx').forEach(function(o){var oi=o.getAttribute('data-id');if(oi===id||wait[oi]||o.classList.contains('cxl')||o.classList.contains('park'))return;var oa=+o.getAttribute('data-a'),oe=+o.getAttribute('data-b');if(oa<e&&a<oe)seatsOfBox(o).forEach(function(x){bz[x]=1;});});
       var ok=function(x){return !bz[x]&&BLK.indexOf(x)<0&&x!=='T16'&&rowsC.concat(rowsT).indexOf(x)>=0;};
       var q=b.getAttribute('data-q')||'',isC=cur0.every(function(x){return rowsC.indexOf(x)>=0;}),wantC=/カウンター/.test(q)&&!/テーブル/.test(q),want=null;
-      if(cur0.length&&cur0.every(function(x){return !bz[x];}))want=cur0;
-      if(!want&&!isC&&cur0.length>1&&cur0.every(function(x){return T2.indexOf(x)>=0;})){var L=cur0.length;BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L<=bl.length;st++){var c=bl.slice(st,st+L);if(c.every(ok))want=c;}});}
-      if(!want&&n<=4&&(!isC||(C2T==='want'&&/テーブル/.test(q)))){var pool=n<=2?T2.concat(T4):T4;for(var i=0;i<pool.length;i++)if(ok(pool[i])){want=[pool[i]];break;}}
-      if(!want&&isC){var need=isC?Math.max(1,Math.min(n,cur0.length||n)):n,best=null,o0=rowsC.indexOf(cur0[0]);
+      var allT2=cur0.length&&cur0.every(function(x){return T2.indexOf(x)>=0;}),enough=isC?cur0.length>=n:(allT2?cur0.length>=Math.ceil(n/2):true);
+      if(cur0.length&&enough&&cur0.every(function(x){return !bz[x];}))want=cur0;
+      if(!want&&!isC&&allT2&&(cur0.length>1||n>2)){var L=Math.max(cur0.length,Math.ceil(n/2));BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L<=bl.length;st++){var c=bl.slice(st,st+L);if(c.every(ok))want=c;}});}
+      if(!want&&n<=4&&(!isC||(C2T==='want'&&/テーブル/.test(q)))){var pool=n<=2?T2.concat(T4):T4;for(var i=0;i<pool.length;i++)if(ok(pool[i])){want=[pool[i]];break;}
+        if(!want&&n>2){var L2=Math.ceil(n/2);BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L2<=bl.length;st++){var c=bl.slice(st,st+L2);if(c.every(ok))want=c;}});}}
+      if(!want&&isC){var need=Math.max(1,Math.min(n,rowsC.length)),best=null,o0=rowsC.indexOf(cur0[0]);
         for(var st=0;st+need<=rowsC.length;st++){var c=rowsC.slice(st,st+need);if(!c.every(ok))continue;
           var sc=(st===0||ok(rowsC[st-1])?1:0)+(st+need===rowsC.length||ok(rowsC[st+need])?1:0),d=o0>=0?Math.abs(st-o0):st;
           if(!best||sc>best.sc||(sc===best.sc&&d<best.d))best={c:c,sc:sc,d:d};}
