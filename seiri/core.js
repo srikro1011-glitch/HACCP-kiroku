@@ -500,6 +500,8 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function clashes(id,seats,a,e){var out=[];document.querySelectorAll('.plot .bx').forEach(function(o){if(o.getAttribute('data-id')===id||o.classList.contains('cxl')||o.classList.contains('park'))return;
     var oa=+o.getAttribute('data-a'),oe=+o.getAttribute('data-b');if(!(oa<e&&a<oe))return;
     if(seatsOfBox(o).some(function(n){return seats.indexOf(n)>=0;})){var nm=((o.querySelector('.nm')||{}).textContent||'')+' 様（'+o.getAttribute('data-t')+(o.classList.contains('arr')?'・来店済み':'')+'）';if(out.indexOf(nm)<0)out.push(nm);}});return out;}
+  function capOf(x){if(/^C\\d+$/.test(x))return 1;if(/^T[1-9]$/.test(x))return 2;if(/^T\\d+$/.test(x))return 4;return 99;}
+  function capOk(seats,n){var c=seats.reduce(function(s,x){return s+capOf(x);},0);return c>=n||window.confirm(n+'名なのに、えらんだ席は'+c+'名分です（'+seats.join('+')+'）。\\nこのままでいいですか？');}
   function clashOk(list){return !list.length||window.confirm('この席は\\n'+list.join('\\n')+'\\nと時間がかぶっています。このまま置いて大丈夫ですか？');}
   function rowsOf(pl){return pl.getAttribute('data-rows').split('|');}
   function place(bx,pl,r,s){var n=+pl.getAttribute('data-n');
@@ -551,7 +553,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(t.classList.contains('st')){var r=t.getAttribute('data-n'),i=sel.indexOf(r);if(i>=0)sel.splice(i,1);else sel.push(r);paint();return;}
       if(t.classList.contains('ok')){if(!sel.length){alert('席を1つ以上えらんでください');return;}
         var all=[];groups.forEach(function(g){g.rows.forEach(function(r){if(sel.indexOf(r)>=0)all.push(r);});});
-        var tt=span();if(!clashOk(clashes('',all,tt[0],tt[1])))return;
+        var tt=span();if(!capOk(all,n))return;if(!clashOk(clashes('',all,tt[0],tt[1])))return;
         var nm=(sp.querySelector('#adN').value||'').replace(/\\s+/g,' ').trim()||'新規',a=addGet(),fr=hm(tt[0])+':00',base=nm,c=2,keys={};
         uniqBoxes().forEach(function(b){keys[b.getAttribute('data-k')]=1;});while(keys[fr+'|'+nm+'|'+n]){nm=base+c;c++;}
         var id='m'+Date.now().toString(36),before=items();a[id]={from:fr,to:hm(tt[1])+':00',name:nm,n:n,seats:all};var mm=(sp.querySelector('#adM').value||'').trim();if(mm)a[id].memo=mm;lsSet(ADDK,a);
@@ -724,7 +726,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(t.classList.contains('st')){var n=t.getAttribute('data-n'),i=sel.indexOf(n);if(i>=0)sel.splice(i,1);else sel.push(n);paint();return;}
       if(t.classList.contains('ok')){if(!sel.length){alert('席を1つ以上えらんでください');return;}
         var all=[];groups.forEach(function(g){g.rows.forEach(function(n){if(sel.indexOf(n)>=0)all.push(n);});});
-        if(all.slice().sort().join()===cur0.slice().sort().join()){sp.parentNode.removeChild(sp);return;}if(!clashOk(clashes(id,all,+bx.getAttribute('data-a'),+bx.getAttribute('data-b'))))return;sp.parentNode.removeChild(sp);snap();render(id,all);edited();overlaps();arrPaint();trayPaint();}});}
+        if(all.slice().sort().join()===cur0.slice().sort().join()){sp.parentNode.removeChild(sp);return;}if(!capOk(all,+bx.getAttribute('data-p')||1))return;if(!clashOk(clashes(id,all,+bx.getAttribute('data-a'),+bx.getAttribute('data-b'))))return;sp.parentNode.removeChild(sp);snap();render(id,all);edited();overlaps();arrPaint();trayPaint();}});}
   // ===== 営業中のお知らせ（退席10分前・未着・空く席・新しい予約）と1つ戻す =====
   function jstNow(){var d=new Date(Date.now()+9*3600e3);return {ds:d.toISOString().slice(0,10),m:d.getUTCHours()*60+d.getUTCMinutes()};}
   function nowM(){return window.__seiriNow!=null?window.__seiriNow:jstNow().m;}
