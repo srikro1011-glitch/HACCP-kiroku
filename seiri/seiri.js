@@ -603,13 +603,13 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   // 確定のあとに入った予約: 確定した並びは動かさず、空いている席へ入れる（空きがなければ一時置き）。「新」の印をつける
   (function placeNew(){var f=fixGet();if(!f||!f.seats)return;f.nw=f.nw||{};var mv=lsGet(MKEY,{}),pk=lsGet(PKEY,[]),cx=cxList(),ch=0;
     var rowsC=[],rowsT=[];document.querySelectorAll('.plot').forEach(function(pl){if(pl.classList.contains('pc'))rowsC=rowsC.concat(rowsOf(pl));else rowsT=rowsT.concat(rowsOf(pl));});
-    var T2=['T1','T2','T3','T4','T5','T6','T7','T8','T9'],T4=['T10','T11','T12','T13','T14','T15','T17','T18'],BLOCKS=[['T1','T2','T3','T4'],['T5','T6','T7','T8']];
+    var T2=['T1','T2','T3','T4','T5','T6','T7','T8','T9'],T4=['T10','T11','T12','T13','T14','T15','T16','T17','T18'],BLOCKS=[['T1','T2','T3','T4'],['T5','T6','T7','T8']];
     var news=uniqBoxes().filter(function(b){var k=b.getAttribute('data-k');return !f.seats[k]&&!mv[k]&&pk.indexOf(k)<0&&cx.indexOf(k)<0;})
       .sort(function(x,y){return (+y.getAttribute('data-p'))-(+x.getAttribute('data-p'))||(+x.getAttribute('data-a'))-(+y.getAttribute('data-a'));});
     var wait={};news.forEach(function(b){wait[b.getAttribute('data-id')]=1;});
     news.forEach(function(b){var id=b.getAttribute('data-id'),k=b.getAttribute('data-k'),a=+b.getAttribute('data-a'),e=+b.getAttribute('data-b'),n=+b.getAttribute('data-p')||1,cur0=seatsOf(id);delete wait[id];
       var bz={};document.querySelectorAll('.plot .bx').forEach(function(o){var oi=o.getAttribute('data-id');if(oi===id||wait[oi]||o.classList.contains('cxl')||o.classList.contains('park'))return;var oa=+o.getAttribute('data-a'),oe=+o.getAttribute('data-b');if(oa<e&&a<oe)seatsOfBox(o).forEach(function(x){bz[x]=1;});});
-      var ok=function(x){return !bz[x]&&BLK.indexOf(x)<0&&x!=='T16'&&rowsC.concat(rowsT).indexOf(x)>=0;};
+      var ok=function(x){return !bz[x]&&BLK.indexOf(x)<0&&rowsC.concat(rowsT).indexOf(x)>=0;};
       var q=b.getAttribute('data-q')||'',isC=cur0.every(function(x){return rowsC.indexOf(x)>=0;}),wantC=/カウンター/.test(q)&&!/テーブル/.test(q),want=null;
       var allT2=cur0.length&&cur0.every(function(x){return T2.indexOf(x)>=0;}),enough=isC?cur0.length>=n:cur0.reduce(function(t,x){return t+capOf(x);},0)>=n;
       if(cur0.length&&enough&&cur0.every(function(x){return !bz[x];}))want=cur0;
