@@ -877,7 +877,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(first)shPush();})
     .catch(function(){shSt('🔗 つながっていません','#c62828');});}
   document.getElementById('shBtn').onclick=function(){var pin=shPin();
-    if(pin){if(confirm('このタブレットの共有をやめますか？（印はこのタブレットに残ります）')){lsSet('seiri-pin','');shSt('');}return;}
+    if(pin){if(confirm('このタブレットの共有をやめますか？（印はこのタブレットに残ります）')){lsSet('seiri-pin','');shSt('⚠ 共有していません','#c62828');}return;}
     var v=window.prompt('タブレット共有の暗証番号（6桁）を入れてください','');if(!v)return;v=String(v).replace(/[^0-9]/g,'');
     lsSet('seiri-pin',v);lsSet(SYK,{rev:0,last:null});shSt('🔗 つないでいます…','#555');
     if(window.__seiriPushSnap)window.__seiriPushSnap();shPull();};
@@ -890,7 +890,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;
     if(!CHILD&&window.__seiriGo&&madeAge()>=2&&!busyUi()){window.__seiriAuto=true;window.__seiriGo(DATE);return;}shPull();updPaint();});
   clearInterval(window.__seiriSh);window.__seiriSh=setInterval(function(){if(shWantFull&&!busyUi()){full();return;}shPull();},5000);
-  if(shPin()){shSt('🔗 共有中');setTimeout(shPull,200);}
+  if(shPin()){shSt('🔗 共有中');setTimeout(shPull,200);}else if(!CHILD){shSt('⚠ 共有していません（来店チェックがほかのタブレットに出ません）→「🔗 共有」に暗証番号','#c62828');}
   var HOLD=500;
   function cancel(){clearTimeout(cur&&cur.ht);clearInterval(timer);if(cur){cur.bx.classList.remove('drag','held');cur.bx.style.transform='';}cur=null;}
   document.addEventListener('pointerdown',function(ev){var bx=ev.target.closest&&ev.target.closest('.bx');if(!bx||!bx.closest('.plot'))return;
