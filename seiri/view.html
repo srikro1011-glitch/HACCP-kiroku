@@ -1,10 +1,9 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="整理表">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="整理表"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#c47a00">
 <title>整理表（共有）</title>
-<script src="core.js?v=1796277801297"></script>
+<script src="core.js?v=1796528703247"></script>
 <style>
 body{font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;background:#f6f4ef;color:#1f1d1a;margin:0;padding:24px 16px}
 .bx{max-width:420px;margin:40px auto;background:#fff;border:1px solid #ddd;border-radius:12px;padding:20px}
@@ -13,6 +12,9 @@ p{line-height:1.7}
 input{font-size:28px;letter-spacing:.3em;width:100%;box-sizing:border-box;padding:10px;border:2px solid #c47a00;border-radius:8px;text-align:center}
 button{font-size:18px;font-weight:bold;width:100%;margin-top:12px;padding:12px;border:0;border-radius:8px;background:#c47a00;color:#fff}
 .err{color:#c62828;font-weight:bold}
+.how{margin-top:18px;background:#fff7e6;border:1px solid #f0c36d;border-radius:10px;padding:12px 14px;font-size:15px}
+.how h2{font-size:16px;margin:0 0 6px}
+.how ol{margin:0;padding-left:1.4em;line-height:1.8}
 </style></head>
 <body><div class="bx" id="m"><p>読み込んでいます…</p></div>
 <script>
@@ -22,9 +24,10 @@ button{font-size:18px;font-weight:bold;width:100%;margin-top:12px;padding:12px;b
   function pin(){try{return JSON.parse(localStorage.getItem('seiri-pin')||'""');}catch(e){return '';}}
   function rpc(fn,a){return fetch(U+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':K,'Authorization':'Bearer '+K,'Content-Type':'application/json'},body:JSON.stringify(a)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
   function msg(h){var m=document.getElementById('m');if(m)m.innerHTML=h;}
+  var HOW=(function(){var sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;if(sa)return '';return '<div class="how"><h2>先にホーム画面に入れてください</h2><ol>'+'<li><b>iPad</b>：Safariの共有ボタン（□↑）→「ホーム画面に追加」→「追加」</li>'+'<li><b>Android</b>：Chromeの右上︙→「ホーム画面に追加」（または「アプリをインストール」）</li>'+'<li>ホーム画面の「整理表」アイコンから開いて、暗証番号を入れる（入れるのはその1回だけ）</li></ol></div>';})();
   function ask(err){
     msg('<h1>整理表（共有）</h1><p>最初に1回だけ、共有の暗証番号（6桁）を入れてください。</p>'+(err?'<p class="err">'+err+'</p>':'')+
-      '<input id="pin" type="tel" inputmode="numeric" maxlength="6" autocomplete="off"><button id="go">はじめる</button>');
+      '<input id="pin" type="tel" inputmode="numeric" maxlength="6" autocomplete="off"><button id="go">はじめる</button>'+HOW);
     var go=function(){var v=document.getElementById('pin').value.replace(/[^0-9]/g,'');if(v.length<6){alert('6桁で入れてください');return;}
       try{localStorage.setItem('seiri-pin',JSON.stringify(v));}catch(e){}msg('<p>読み込んでいます…</p>');load();};
     document.getElementById('go').onclick=go;
@@ -41,6 +44,7 @@ button{font-size:18px;font-weight:bold;width:100%;margin-top:12px;padding:12px;b
   window.__seiriRedraw=function(){var x=window.scrollX,y=window.scrollY;document.open();document.write(seiriBuild(window.__seiriNorm));document.close();window.scrollTo(x,y);};
   // 日付が変わったら読み直す
   setInterval(function(){if(window.__seiriNorm&&window.__seiriNorm.date!==jst())location.reload();},60000);
+  if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js');}catch(e){}}
   load();
 })();
 </script>

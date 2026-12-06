@@ -305,7 +305,7 @@ function seiriBuild(norm) {
   const wd = '日月火水木金土'[new Date(norm.date + 'T00:00:00').getDay()];
   const [, mo, da] = norm.date.split('-').map(Number);
 
-  return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>カウンター整理表 ${norm.date}</title>
+  return `<!doctype html><html lang="ja"><head><meta charset="utf-8">${norm.child ? '<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="整理表"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#c47a00">' : ''}<title>カウンター整理表 ${norm.date}</title>
 <style>
 @page{size:A4 landscape;margin:8mm}
 *{box-sizing:border-box}
