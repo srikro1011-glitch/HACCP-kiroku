@@ -216,7 +216,7 @@ function seiriBuild(norm) {
     cls = cls === 'warn' ? 'warn' : (b.n <= 1 ? 'p1' : b.n === 2 ? 'p2' : 'p3');
     if (isSame(b)) cls += ' same';
     return `<div class="bx ${cls}${rn > 1 ? ' tall' : ''}" data-id="${b.id}" data-cs="${esc(b.cs || '')}" data-k="${esc(b.from + '|' + b.name + '|' + b.n)}" data-q="${esc((b.req || '') + (b.memo ? (b.req ? ' ／' : '') + 'メモ: ' + b.memo : ''))}" data-a="${toM(b.from)}" data-b="${toM(b.to)}" data-t="${esc(b.from + '〜' + b.to)}" data-r="${r0}" data-s="${rn}" data-p="${b.n}" data-fn="${esc((b.dn || b.name).replace(/\s+/g, ' ').trim())}" data-tel="${esc(b.tel || '')}" style="left:calc(${pc(toM(b.from))} + 1px);top:calc(${pr(r0)} + 2px);width:calc(${pc(t0 + toM(b.to) - toM(b.from))} - 3px);height:calc(${pr(rn)} - 4px)">
-      <span class="nm">${esc((b.dn || b.name).split(' ')[0])}</span><span class="pp">${b.n}名</span>${b.cs ? `<span class="cs">${esc(/カウンター/.test(b.cs) ? '指カ' : /個室/.test(b.cs) ? '指半' : /テーブル/.test(b.cs) ? '指テ' : '指')}</span>` : ''}${b.req || (b.manual && b.memo) ? '<span class="rq">★</span>' : ''}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
+      <span class="nm">${esc((b.dn || b.name).split(' ')[0])}</span><span class="pp">${b.n}名</span>${b.cs ? `<span class="cs">指<span class="ck">${esc(/カウンター/.test(b.cs) ? 'カ' : /個室/.test(b.cs) ? '半' : /テーブル/.test(b.cs) ? 'テ' : '')}</span></span>` : ''}${b.req || (b.manual && b.memo) ? '<span class="rq">★</span>' : ''}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
   }
   function arrRow(list) { // 30分ごと・1時間ごとの来店人数と合計（時間の下にそろえる）
     const sum = (f, w) => list.filter(b => toM(b.from) >= f && toM(b.from) < f + w).reduce((a, b) => a + b.n, 0);
@@ -383,6 +383,8 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .bx .cs{display:inline-block;font-size:11px;font-weight:bold;background:#fff;color:#333;border-radius:3px;padding:0 3px;margin-left:3px;line-height:1.4}
 .bx.csx{outline:3px solid #ff1744;outline-offset:-1px}
 .bx.csx .cs{background:#ff1744;color:#fff}
+.bx .cs .ck{display:none}
+.bx.csx .cs .ck{display:inline}
 .bx.csx .cs::after{content:"！"}
 @media print{.bx.csx{outline:2px solid #000}}
 .rq{color:#d33;font-weight:bold}
@@ -460,12 +462,12 @@ td.b{font-weight:bold}
 ${noSeat.length ? `<div style="background:#ffe9e9;border:2px solid #d00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#900;line-height:1.6">⚠ 席が決まっていない予約（未配席）${noSeat.length}組：${noSeat.map(b => esc(b.from.slice(0, 5)) + ' ' + esc(b.name.split(' ')[0]) + '様 ' + b.n + '名').join('　／　')}<br><span style="font-weight:normal;font-size:13px">下の表には入っていません。食べログノートで席を入れると表に出ます。</span></div>` : ''}<h1>① カウンター　${mo}月${da}日（${wd}）${arrange ? '' : '<span style="font-size:15px;color:#c45a00">　食べログのまま（並べ直しは当日だけ）</span>'}</h1>
 <div class="meta">${live.length}組 ${people}名　／　${esc(norm.made || '')} 時点の食べログノートから作成${norm.autoNote ? '（' + esc(norm.autoNote) + '）' : ''}　／　${arrange ? 'カウンターは時間そのまま・隣同士に並べ直し済み（食べログ側は書き換えていません）' : 'カウンターも食べログの席のままです'}</div>
 ${ok ? '' : '<div class="ng">※ この日はカウンターがいっぱいで、全員を隣同士に並べきれませんでした。赤い枠は元の席のままです。</div>'}
-<div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指カ・指テ・指半</span>お客さんが選んだ席（赤＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
+<div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指</span>お客さんが席を指定（赤「指カ！」＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
 ${chart(cGrid, cHtml, cSeats.length, 'pc', arrRow(live.filter(b => seatsNow(b).some(n => cSeats.includes(n)))))}
 <div class="pg"></div>
 <h1>② テーブル・個室　${mo}月${da}日（${wd}）</h1>
 <div class="meta">${arrange ? (toT.size ? 'カウンターの予約から' + toT.size + '組を空いているテーブルへ移しました（T16はあけています）／' : '') + (tMoved ? '2名テーブルの団体は T1〜T4・T5〜T8 の中にまとめ直し済み（' + tMoved + '組）／' : '') + '食べログ側の席は書き換えていません' : '食べログのままの席です'}</div>${tOk ? '' : '<div class="ng">※ 2名テーブルの団体を T1〜T4・T5〜T8 にまとめきれなかったので、食べログの席のままです。</div>'}
-<div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指カ・指テ・指半</span>お客さんが選んだ席（赤＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
+<div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指</span>お客さんが席を指定（赤「指カ！」＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
 ${chart(tGrid, tHtml, tSeats.length, 'pt', arrRow(live.filter(b => seatsNow(b).some(n => tSeats.includes(n)))))}
 <div class="pg"></div>
 <h1 class="big1">③ 時間別の来店人数　${mo}月${da}日（${wd}）　${live.length}組 ${people}名</h1>
