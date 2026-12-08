@@ -857,7 +857,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       var s2=syGet();s2.last=s2.last||{};Object.keys(diff).forEach(function(k){if(diff[k]==null)delete s2.last[k];else s2.last[k]=diff[k];});lsSet(SYK,s2);shSt('🔗 共有中');
       var q=shCbs;shCbs=[];q.forEach(function(f){f();});if(shAgain){shAgain=false;shPush();}})
     .catch(function(){shBusy=false;shSt('🔗 つながっていません（あとで送ります）','#c62828');var q=shCbs;shCbs=[];q.forEach(function(f){f();});});}
-  function shBad(){lsSet('seiri-pin','');shSt('🔗 暗証番号がちがいます','#c62828');}
+  function shBad(){window.__seiriBadAt=Date.now();shSt('🔗 暗証番号が通りません（1分ごとにやり直します。ちがうときは「🔗 共有」で入れ直し）','#c62828');}
   function setItem(k,v){var c=k.charAt(0),key=k.slice(2);
     if(k==='fix'){fixSet(v||null);return 'full';}
     if(c==='a'){var a=arrList(),i=a.indexOf(key);if(v&&i<0)a.push(key);if(!v&&i>=0)a.splice(i,1);arrSave(a);return 'lite';}
@@ -873,9 +873,9 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   var shWantFull=false;
   function busyUi(){return !!document.getElementById('sp')||!!cur;}
   function full(){if(busyUi()){shWantFull=true;return;}shWantFull=false;if(window.__seiriRedraw)window.__seiriRedraw();}
-  function shPull(){var pin=shPin();if(!pin)return;var sy=syGet();
+  function shPull(){var pin=shPin();if(!pin)return;if(window.__seiriBadAt&&Date.now()-window.__seiriBadAt<60000)return;var sy=syGet();
     rpc('seiri_pull',{p_pin:pin,p_d:DATE,p_since:sy.last?sy.rev:0,p_snap_at:window.__seiriSnapAt||null}).then(function(r){
-      if(!r||r.err){shBad();return;}var first=!sy.last,s2=syGet(),need='';s2.last=s2.last||{};
+      if(!r||r.err){shBad();return;}window.__seiriBadAt=0;var first=!sy.last,s2=syGet(),need='';s2.last=s2.last||{};
       if(first){var loc=items(),remote={};}
       (r.marks||[]).forEach(function(m){if(first)remote[m.k]=1;var v=m.v==null?null:m.v,mine=items()[m.k];
         if(!same(v,mine===undefined?null:mine)){var w=setItem(m.k,v);if(w==='full')need='full';else if(w&&!need)need='lite';}
@@ -888,9 +888,9 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(first)shPush();})
     .catch(function(){shSt('🔗 つながっていません','#c62828');});}
   document.getElementById('shBtn').onclick=function(){var pin=shPin();
-    if(pin){if(confirm('このタブレットの共有をやめますか？（印はこのタブレットに残ります）')){lsSet('seiri-pin','');shSt('⚠ 共有していません','#c62828');}return;}
+    if(pin&&!window.__seiriBadAt){if(confirm('このタブレットの共有をやめますか？（印はこのタブレットに残ります）')){lsSet('seiri-pin','');shSt('⚠ 共有していません','#c62828');}return;}
     var v=window.prompt('タブレット共有の暗証番号（6桁）を入れてください','');if(!v)return;v=String(v).replace(/[^0-9]/g,'');
-    lsSet('seiri-pin',v);lsSet(SYK,{rev:0,last:null});shSt('🔗 つないでいます…','#555');
+    window.__seiriBadAt=0;lsSet('seiri-pin',v);lsSet(SYK,{rev:0,last:null});shSt('🔗 つないでいます…','#555');
     if(window.__seiriPushSnap)window.__seiriPushSnap();shPull();};
   // 最終更新の時刻。古くなったら赤。食べログノートのタブレットは開き直したらすぐ読み直す
   function madeAge(){var t=(MADE.split(' ')[1]||'').split(':');if(t.length<2||!isToday())return 0;return jstNow().m-(+t[0]*60+ +t[1]);}
