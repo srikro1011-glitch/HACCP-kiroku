@@ -142,6 +142,22 @@ function seiriBuild(norm) {
     if (dfs(0)) { solved = true; const sc = scoreOf(); if (sc > bestSc) { bestSc = sc; bestSet = placed.map(p => ({ ...p })); } if (m === 'gap') break; }
   }
   if (solved) { placed.length = 0; bestSet.forEach(p => placed.push(p)); }
+  // 全部をきれいに並べきれないとき（満席・人数オーバー）も、1日まるごとあきらめない。
+  // 来店の早い順に、隣同士で入る場所へ1組ずつ入れる。入らない組だけ食べログの席のまま（赤）にする。
+  const cLeft = [];
+  if (!solved && arrange) {
+    let best = null;
+    const orders = [cBook, cBook.slice().sort((a, b) => b.k - a.k || a.s - b.s), cBook.slice().sort((a, b) => (b.e - b.s) * b.k - (a.e - a.s) * a.k)];
+    for (const ord of orders) for (const m of ['pack', 'slot0', 'slot1', 'gap']) {
+      mode = m; placed.length = 0; const left = [];
+      ord.forEach(b => { const c = cands(b); if (c.length) placed.push({ b, start: c[0].st }); else left.push(b); });
+      const lp = left.reduce((x, b) => x + b.k, 0);
+      if (!best || lp < best.lp) best = { lp, set: placed.map(p => ({ ...p })), left };
+      if (!lp) break;
+    }
+    placed.length = 0; best.set.forEach(p => placed.push(p)); best.left.forEach(b => cLeft.push(b));
+    solved = true;
+  }
   // 仕上げ: 1組ずつ「もっと良い場所」へ動かす（隣を1席あける・元の席に近づける）
   if (solved) {
     const freeFor = (p, st) => { for (let x = st; x < st + p.b.k; x++) if (placed.some(q => q !== p && q.start <= x && x < q.start + q.b.k && overlaps(q.b, p.b))) return false; return true; };
@@ -173,6 +189,7 @@ function seiriBuild(norm) {
       if (!improved) break;
     }
   }
+  cLeft.forEach(b => placed.push({ b, start: Math.min(...b.orig.filter(i => i >= 0)), split: true }));
   if (!solved) { // 並べきれないとき: そのままの席で出す
     ok = !arrange; placed.length = 0;
     cBook.forEach(b => placed.push({ b, start: Math.min(...b.orig), split: true }));
