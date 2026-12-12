@@ -86,7 +86,8 @@ function seiriBuild(norm) {
   const used = new Set(live.flatMap(b => b.seats));
   const cSeats = norm.seats.filter(s => isCounter(s) && (!s.blocked || used.has(s.name))).map(s => s.name);
   const N = cSeats.length;
-  const cBook = live.filter(b => !toT.has(b) && b.seats.some(n => cSeats.includes(n)))
+  const onC0 = live.filter(b => b.seats.includes('C0'));
+  const cBook = live.filter(b => !toT.has(b) && !b.seats.includes('C0') && b.seats.some(n => cSeats.includes(n)))
     .map((b, i) => ({ ...b, s: toM(b.from), e: toM(b.to), k: Math.max(1, Math.min(b.n, N)), orig: b.seats.map(n => cSeats.indexOf(n)), key: i }))
     .sort((a, b) => a.s - b.s || b.k - a.k || Math.min(...a.orig) - Math.min(...b.orig));
   const placed = []; // {b, start}
@@ -185,6 +186,7 @@ function seiriBuild(norm) {
   moves.sort((a, b) => a.b.s - b.b.s);
   const cNow = new Map(); placed.forEach(p => { const o = live.find(b => b.id === p.b.id); if (o) cNow.set(o, p.now); });
   const seatsNow = b => tNow.get(b) || cNow.get(b) || b.seats;
+  const cSeatsAll = ['C0'].concat(cSeats);
 
 
   // ---- 時間軸 ----
@@ -205,7 +207,7 @@ function seiriBuild(norm) {
     curN = Math.max(rows.length, 1);
     let lines = '';
     for (let m = t0; m <= t1; m += 30) lines += `<div class="vl${m % 60 ? ' half' : ''}" style="left:${pc(m)}"></div>`;
-    const stripes = rows.map((r, i) => `<div class="row${i % 2 ? ' odd' : ''}" style="top:${pr(i)};height:${pr(1)}"><div class="lab">${esc(r)}</div><div class="lab r">${esc(r)}</div></div>`).join('');
+    const stripes = rows.map((r, i) => `<div class="row${i % 2 ? ' odd' : ''}${r === 'C0' ? ' c0' : ''}" style="top:${pr(i)};height:${pr(1)}"><div class="lab">${esc(r)}</div><div class="lab r">${esc(r)}</div></div>`).join('');
     return { head: stripes, lines, rows };
   }
   // 来店時刻が同じで名字も同じ組は黄色にする（受付の取り違え防止）
@@ -233,17 +235,19 @@ function seiriBuild(norm) {
   }
 
   // カウンター
-  const cGrid = grid(cSeats); let cHtml = '';
+  const cRows = ['C0'].concat(cSeats), CO = RH; // C0＝非常席（いちばん上）
+  const cGrid = grid(cRows); let cHtml = '';
+  onC0.forEach(b => { cHtml += box(b, 0, RH, 'st', ''); });
   placed.forEach(p => {
     const moved = p.now.join() !== p.b.seats.join();
     if (p.split) {
       const idx = p.b.seats.map(n => cSeats.indexOf(n)).filter(i => i >= 0).sort((a, c) => a - c);
       const cont = idx.every((v, j) => j === 0 || v === idx[j - 1] + 1);
-      if (cont) { cHtml += box(p.b, idx[0] * RH, idx.length * RH, arrange ? 'warn' : 'st', ''); return; }
-      idx.forEach(i => { cHtml += box(p.b, i * RH, RH, arrange ? 'warn' : 'st', p.b.seats.join('+')); });
+      if (cont) { cHtml += box(p.b, CO + idx[0] * RH, idx.length * RH, arrange ? 'warn' : 'st', ''); return; }
+      idx.forEach(i => { cHtml += box(p.b, CO + i * RH, RH, arrange ? 'warn' : 'st', p.b.seats.join('+')); });
       return;
     }
-    cHtml += box(p.b, p.start * RH, p.b.k * RH, 'st', '');
+    cHtml += box(p.b, CO + p.start * RH, p.b.k * RH, 'st', '');
   });
 
   // テーブル・個室（そのまま）
@@ -277,7 +281,8 @@ function seiriBuild(norm) {
   const addOcc = (o, names, b) => names.forEach(n => (o[n] = o[n] || []).push([toM(b.from), toM(b.to)]));
   placed.forEach(p => addOcc(occC, p.now, p.b));
   live.forEach(b => addOcc(occT, (tNow.get(b) || b.seats), b));
-  curN = Math.max(cSeats.length, 1); const freeC = freeHtml(cSeats, occC);
+  onC0.forEach(b => addOcc(occC, ['C0'], b));
+  curN = Math.max(cRows.length, 1); const freeC = freeHtml(cRows, occC);
   curN = Math.max(tSeats.length, 1); const freeT = freeHtml(tSeats, occT);
   const people = live.reduce((a, b) => a + b.n, 0);
   const nowSeat = {}; placed.forEach(p => { nowSeat[p.b.from + p.b.name] = p.now; }); tNow.forEach((v, b) => { nowSeat[b.from + b.name] = v; });
@@ -285,8 +290,8 @@ function seiriBuild(norm) {
   const moveRows = moves.map(p => `<tr><td>${esc(p.b.from)}</td><td>${esc(p.b.name.split(' ')[0])} 様</td><td>${p.b.n}名</td><td class="o">${esc(p.b.seats.join('・'))}</td><td>→</td><td class="n">${esc(p.now.join('・'))}</td></tr>`).join('');
   const reqRows = reqs.map(b => `<tr><td>${esc(b.from)}</td><td>${esc(b.name.replace(/\s+/g, ' ').trim())} 様</td><td>${b.n}名</td><td>${esc((nowSeat[b.from + b.name] || b.seats).join('・'))}</td><td>${esc((b.req || '') + (b.memo ? ' ／メモ: ' + b.memo : ''))}</td></tr>`).join('');
   // 時間別の来店人数（30分ごと）
-  const isC = b => seatsNow(b).some(n => cSeats.includes(n));
-  const reqC = reqs.filter(b => seatsNow(b).some(n => cSeats.includes(n))), reqT = reqs.filter(b => seatsNow(b).some(n => tSeats.includes(n)));
+  const isC = b => seatsNow(b).some(n => cSeatsAll.includes(n));
+  const reqC = reqs.filter(b => seatsNow(b).some(n => cSeatsAll.includes(n))), reqT = reqs.filter(b => seatsNow(b).some(n => tSeats.includes(n)));
   const reqBox = list => list.length ? `<div class="rqb"><div class="rqh">要望・メモのある予約（${list.length}組）</div><table>${list.map(b => `<tr><td>${esc(b.from)}</td><td>${esc(b.name.split(' ')[0])} 様</td><td>${b.n}名</td><td class="st">${esc(seatsNow(b).join('・'))}</td><td>${esc((b.req || '') + (b.memo ? ' ／メモ: ' + b.memo : ''))}</td></tr>`).join('')}</table></div>` : '';
   const phOf = list => list.length ? Math.max(78, 112 - list.length * 6) : 118;
   let hourRows = '', mx = 0;
@@ -380,6 +385,9 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .pp{color:inherit}
 .bx .pp,.bx .sub{color:#fff;opacity:.9}
 .bx .rq{color:#ffd400}
+.row.c0{background:repeating-linear-gradient(45deg,#f3e6e6 0 6px,#fff 6px 12px)}
+.row.c0 .lab{color:#c62828;font-weight:bold}
+.row.c0 .lab:not(.r)::after{content:" 非常";font-size:9px}
 .bx .cs{display:inline-block;font-size:11px;font-weight:bold;background:#fff;color:#333;border-radius:3px;padding:0 3px;margin-left:3px;line-height:1.4}
 .bx.csx{outline:3px solid #ff1744;outline-offset:-1px}
 .bx.csx .cs{background:#ff1744;color:#fff}
@@ -463,7 +471,7 @@ ${noSeat.length ? `<div style="background:#ffe9e9;border:2px solid #d00;border-r
 <div class="meta">${live.length}組 ${people}名　／　${esc(norm.made || '')} 時点の食べログノートから作成${norm.autoNote ? '（' + esc(norm.autoNote) + '）' : ''}　／　${arrange ? 'カウンターは時間そのまま・隣同士に並べ直し済み（食べログ側は書き換えていません）' : 'カウンターも食べログの席のままです'}</div>
 ${ok ? '' : '<div class="ng">※ この日はカウンターがいっぱいで、全員を隣同士に並べきれませんでした。赤い枠は元の席のままです。</div>'}
 <div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指</span>お客さんが席を指定（赤「指カ！」＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
-${chart(cGrid, cHtml, cSeats.length, 'pc', arrRow(live.filter(b => seatsNow(b).some(n => cSeats.includes(n)))))}
+${chart(cGrid, cHtml, cRows.length, 'pc', arrRow(live.filter(b => seatsNow(b).some(n => cSeatsAll.includes(n)))))}
 <div class="pg"></div>
 <h1>② テーブル・個室　${mo}月${da}日（${wd}）</h1>
 <div class="meta">${arrange ? (toT.size ? 'カウンターの予約から' + toT.size + '組を空いているテーブルへ移しました（T16はあけています）／' : '') + (tMoved ? '2名テーブルの団体は T1〜T4・T5〜T8 の中にまとめ直し済み（' + tMoved + '組）／' : '') + '食べログ側の席は書き換えていません' : '食べログのままの席です'}</div>${tOk ? '' : '<div class="ng">※ 2名テーブルの団体を T1〜T4・T5〜T8 にまとめきれなかったので、食べログの席のままです。</div>'}
@@ -480,7 +488,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
 </div></div>
 <script>
 (function(){
-  var DATE='${norm.date}',T0=${t0},T1=${t1},MADE='${esc(norm.made || '')}',CHILD=${norm.child ? 1 : 0},C2T='${C2T}',BLK=${JSON.stringify(norm.seats.filter(s => s.blocked).map(s => s.name))};
+  var DATE='${norm.date}',T0=${t0},T1=${t1},MADE='${esc(norm.made || '')}',CHILD=${norm.child ? 1 : 0},C2T='${C2T}',BLK=${JSON.stringify(['C0'].concat(norm.seats.filter(s => s.blocked).map(s => s.name)))};
   var cur=null,lastY=0,timer=null;
   // 時間の変更（帰った・時間を変える）: このiPadに保存して、開き直し・自動更新でも同じにする
   var TKEY='seiri-time-'+DATE;
@@ -808,7 +816,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
         if(key&&beeped.indexOf(key)<0){beeped.push(key);ring=true;}});
       if(ring){lsSet(BKEY,beeped.slice(-300));beep(2);}
       var occ={};document.querySelectorAll('.plot .bx').forEach(function(b){if(cx.indexOf(b.getAttribute('data-k'))>=0||b.classList.contains('park'))return;var a=+b.getAttribute('data-a'),e=+b.getAttribute('data-b');seatsOfBox(b).forEach(function(s){(occ[s]=occ[s]||[]).push([a,e]);});});
-      document.querySelectorAll('.plot').forEach(function(pl){rowsOf(pl).forEach(function(s){var L=occ[s]||[],c=L.filter(function(x){return x[0]<=n&&n<x[1];});
+      document.querySelectorAll('.plot').forEach(function(pl){rowsOf(pl).forEach(function(s){if(s==='C0')return;var L=occ[s]||[],c=L.filter(function(x){return x[0]<=n&&n<x[1];});
         if(!c.length){emptyNow++;return;}var e=Math.max.apply(null,c.map(function(x){return x[1];}));
         if(e<=n+30)free.push({s:s,e:e,nx:L.some(function(x){return x[0]>=e&&x[0]<e+30;})});});});
       free.sort(function(x,y){return x.e-y.e;});
