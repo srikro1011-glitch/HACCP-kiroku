@@ -404,6 +404,10 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .bx .rq{color:#ffd400}
 .bx .elb{display:inline-block;font-size:11px;font-weight:bold;background:#0d47a1;color:#fff;border-radius:3px;padding:0 3px;margin-left:3px;line-height:1.4}
 .bx.el{box-shadow:inset 0 0 0 3px #0d47a1}
+.bx.vip{background:linear-gradient(135deg,#ff1f7a 0%,#ff8a00 55%,#ffd400 100%)!important;color:#fff!important;border:3px solid #ffd700!important;box-shadow:0 0 0 2px #b8860b,0 0 12px 3px rgba(255,40,140,.75)!important;text-shadow:0 1px 2px rgba(0,0,0,.55);z-index:3}
+.bx.vip.el{box-shadow:inset 0 0 0 3px #0d47a1,0 0 12px 3px rgba(255,40,140,.75)!important}
+.bx .vpb{display:inline-block;font-size:11px;font-weight:bold;background:#fff;color:#d4006a;border:1px solid #ffd700;border-radius:3px;padding:0 3px;margin-left:3px;line-height:1.4;text-shadow:none}
+@media screen{.bx.vip{animation:vipg 1.6s ease-in-out infinite alternate}@keyframes vipg{from{filter:brightness(1)}to{filter:brightness(1.18)}}}
 .row.c0{background:repeating-linear-gradient(45deg,#f3e6e6 0 6px,#fff 6px 12px)}
 .row.c0 .lab{color:#c62828;font-weight:bold}
 .row.c0 .lab:not(.r)::after{content:" 非常";font-size:9px}
@@ -606,6 +610,9 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   var ELKEY='seiri-el-'+DATE;function elGet(){return lsGet(ELKEY,{});}
   function elPaint(){var o=elGet();document.querySelectorAll('.plot .bx').forEach(function(b){var v=o[b.getAttribute('data-k')],on=!!v,t=b.querySelector('.elb');b.classList.toggle('el',on);
     if(on&&!t){t=document.createElement('span');t.className='elb';var nm=b.querySelector('.nm');if(nm&&nm.nextSibling)b.insertBefore(t,nm.nextSibling);else b.appendChild(t);}if(t){if(on)t.textContent='☎入電';else t.parentNode.removeChild(t);}});}
+  var VPKEY='seiri-vip-'+DATE;function vpGet(){return lsGet(VPKEY,{});}
+  function vpPaint(){var o=vpGet();document.querySelectorAll('.plot .bx').forEach(function(b){var v=o[b.getAttribute('data-k')],on=!!v,t=b.querySelector('.vpb');b.classList.toggle('vip',on);
+    if(on&&!t){t=document.createElement('span');t.className='vpb';var nm=b.querySelector('.nm');if(nm&&nm.nextSibling)b.insertBefore(t,nm.nextSibling);else b.appendChild(t);}if(t){if(on)t.textContent='★';else t.parentNode.removeChild(t);}});}
   var AKEY='seiri-arr-'+DATE;
   function arrList(){try{return JSON.parse(localStorage.getItem(AKEY)||'[]');}catch(e){return window.__seiriArr||[];}}
   function arrSave(a){window.__seiriArr=a;try{localStorage.setItem(AKEY,JSON.stringify(a));}catch(e){}}
@@ -613,7 +620,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function csPaint(){var done={};document.querySelectorAll('.plot .bx[data-cs]').forEach(function(b){var cs=b.getAttribute('data-cs'),id=b.getAttribute('data-id');if(!cs||b.classList.contains('park')){b.classList.remove('csx');return;}
     if(!(id in done)){var want=/カウンター/.test(cs)?'C':/個室/.test(cs)?'K':/テーブル/.test(cs)?'T':'';var ss=seatsOf(id);done[id]=!!want&&ss.length>0&&ss.some(function(n){return csKind(n)!==want;});}
     b.classList.toggle('csx',done[id]);});}
-  function arrPaint(){csPaint();elPaint();var a=arrList();document.querySelectorAll('.plot .bx').forEach(function(b){b.classList.toggle('arr',a.indexOf(b.getAttribute('data-k'))>=0);});}
+  function arrPaint(){csPaint();elPaint();vpPaint();var a=arrList();document.querySelectorAll('.plot .bx').forEach(function(b){b.classList.toggle('arr',a.indexOf(b.getAttribute('data-k'))>=0);});}
   arrPaint();
 
   // 確定: 今の席をこのiPadに保存し、開き直しても自動更新でも同じ並びにする
@@ -689,7 +696,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var e=function(x){return String(x).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});};
     var tt2=String(tt).replace(/(\\d\\d:\\d\\d):\\d\\d/g,'$1');
     sp.innerHTML='<div class="cd mn"><h3>'+e(nm)+' 様　'+p+'名　'+e(tt2)+(tel?'　<span class="tl">📞 '+e(tel)+'</span>':'')+'</h3><p class="sm">席: '+e(seatsOf(id).join('+'))+(bx.getAttribute('data-cs')?'　<b style="color:'+(bx.classList.contains('csx')?'#d50000':'#333')+'">指定：'+e(bx.getAttribute('data-cs'))+(bx.classList.contains('csx')?'（ちがう席にいます）':'')+'</b>':'　指定なし')+(came?'　<b style="color:#1e7a3c">来店済み</b>':'')+'</p>'+(q?'<p class="sm" style="color:#c45a00">'+e(q)+'</p>':'')
-      +(elGet()[k]?'<p class="sm" style="color:#0d47a1;font-weight:bold">☎ 入電あり：'+e(elGet()[k])+'（キャンセル・消すはできません）</p>':'')+'<div class="mb mg"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を<br>取り消す':'ご来店')+'</button><button class="gone1">時間短縮<br>（帰った）</button>'+'<button class="tm1">時間変更</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの<br>時間に戻す</button>':'')+'<button class="seat">席の変更</button><button class="park1">一時保管</button>'+(elGet()[k]?'<button class="el0" style="color:#0d47a1;border-color:#0d47a1">入電ありを<br>外す</button>':'<button class="el1" style="color:#0d47a1;border-color:#0d47a1">☎ 入電あり</button>')+(manIdOf(k)?'<button class="ed1">名前・メモ<br>を直す</button><button class="del1" style="color:#c00000;border-color:#c00000">この枠を<br>消す</button>':'')+'<button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを<br>取り消す':'予約<br>キャンセル')+'</button><button class="cx">閉じる</button></div></div>';
+      +(vpGet()[k]?'<p class="sm" style="color:#d4006a;font-weight:bold">★ 特別なお客さん：'+e(vpGet()[k])+'</p>':'')+(elGet()[k]?'<p class="sm" style="color:#0d47a1;font-weight:bold">☎ 入電あり：'+e(elGet()[k])+'（キャンセル・消すはできません）</p>':'')+'<div class="mb mg"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を<br>取り消す':'ご来店')+'</button><button class="gone1">時間短縮<br>（帰った）</button>'+'<button class="tm1">時間変更</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの<br>時間に戻す</button>':'')+'<button class="seat">席の変更</button><button class="park1">一時保管</button>'+(elGet()[k]?'<button class="el0" style="color:#0d47a1;border-color:#0d47a1">入電ありを<br>外す</button>':'<button class="el1" style="color:#0d47a1;border-color:#0d47a1">☎ 入電あり</button>')+(vpGet()[k]?'<button class="vp0" style="color:#d4006a;border-color:#d4006a">特別を<br>外す</button>':'<button class="vp1" style="color:#fff;background:linear-gradient(135deg,#ff1f7a,#ff8a00);border-color:#ffd700">★ 特別な<br>お客さん</button>')+(manIdOf(k)?'<button class="ed1">名前・メモ<br>を直す</button><button class="del1" style="color:#c00000;border-color:#c00000">この枠を<br>消す</button>':'')+'<button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを<br>取り消す':'予約<br>キャンセル')+'</button><button class="cx">閉じる</button></div></div>';
     document.body.appendChild(sp);
     sp.addEventListener('click',function(ev){var t=ev.target.closest('button');if(ev.target===sp&&Date.now()-sp.dataset.t<600)return;
       if(ev.target===sp||(t&&t.classList.contains('cx'))){sp.parentNode.removeChild(sp);return;}if(!t)return;
@@ -701,6 +708,8 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(t.classList.contains('tm1')){sp.parentNode.removeChild(sp);openTime(bx);return;}
       if(t.classList.contains('ext1')){var a2=+bx.getAttribute('data-a'),e2=Math.min(T1,+bx.getAttribute('data-b')+15);if(!clashOk(clashes(id,seatsOf(id),a2,e2)))return;sp.parentNode.removeChild(sp);timeSet(id,k,a2,e2,0);return;}
       if((t.classList.contains('del1')||(t.classList.contains('cx1')&&cxList().indexOf(k)<0))&&elGet()[k]){alert('入電ありの予約です（'+elGet()[k]+'）。キャンセル・消すはできません。\\n先に「入電ありを外す」を押してください。');return;}
+      if(t.classList.contains('vp1')){var vv=window.prompt('特別なお客さんのメモ（例：オーナーのお知り合い）。空のままでもOK','');if(vv===null)return;snap();var vo=vpGet();vo[k]=String(vv).trim()||'特別なお客さん';lsSet(VPKEY,vo);vpPaint();sp.parentNode.removeChild(sp);return;}
+      if(t.classList.contains('vp0')){if(!confirm('特別なお客さんの印を外しますか？'))return;snap();var vo2=vpGet();delete vo2[k];lsSet(VPKEY,vo2);vpPaint();sp.parentNode.removeChild(sp);return;}
       if(t.classList.contains('el1')){var v=window.prompt('入電の内容（例：15分遅れます）。空のままでもOK','');if(v===null)return;snap();var eo=elGet();eo[k]=String(v).trim()||'入電あり';lsSet(ELKEY,eo);elPaint();sp.parentNode.removeChild(sp);return;}
       if(t.classList.contains('el0')){if(!confirm('入電ありを外しますか？\\n外すとキャンセル・消すができるようになります。'))return;snap();var eo2=elGet();delete eo2[k];lsSet(ELKEY,eo2);elPaint();sp.parentNode.removeChild(sp);return;}
       if(t.classList.contains('del1')){sp.parentNode.removeChild(sp);addDel(k,nm);return;}
@@ -877,7 +886,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function shPin(){return lsGet('seiri-pin','');}
   function rpc(fn,args){return fetch(SHU+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':SHK,'Authorization':'Bearer '+SHK,'Content-Type':'application/json'},body:JSON.stringify(args)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
   function items(){var o={};arrList().forEach(function(k){o['a:'+k]=1;});cxList().forEach(function(k){o['c:'+k]=1;});var t=tmGet();Object.keys(t).forEach(function(k){o['t:'+k]=t[k];});
-    var mv=lsGet(MKEY,{});Object.keys(mv).forEach(function(k){o['m:'+k]=mv[k];});lsGet(PKEY,[]).forEach(function(k){o['p:'+k]=1;});var f=fixGet();if(f)o.fix=f;var ad=addGet();Object.keys(ad).forEach(function(i){if(ad[i])o['x:'+i]=ad[i];});ndList().forEach(function(k){o['n:'+k]=1;});var el=elGet();Object.keys(el).forEach(function(k){o['e:'+k]=el[k];});return o;}
+    var mv=lsGet(MKEY,{});Object.keys(mv).forEach(function(k){o['m:'+k]=mv[k];});lsGet(PKEY,[]).forEach(function(k){o['p:'+k]=1;});var f=fixGet();if(f)o.fix=f;var ad=addGet();Object.keys(ad).forEach(function(i){if(ad[i])o['x:'+i]=ad[i];});ndList().forEach(function(k){o['n:'+k]=1;});var el=elGet();Object.keys(el).forEach(function(k){o['e:'+k]=el[k];});var vp=vpGet();Object.keys(vp).forEach(function(k){o['v:'+k]=vp[k];});return o;}
   function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
   function syGet(){return lsGet(SYK,{rev:0,last:null});}
   function shSt(t,c){var e=document.getElementById('shSt');if(e){e.textContent=t;e.style.color=c||'#1e7a3c';}}
@@ -899,6 +908,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     if(c==='m'){var m=lsGet(MKEY,{});if(v)m[key]=v;else delete m[key];lsSet(MKEY,m);return 'full';}
     if(c==='x'){var ad=addGet();if(v)ad[key]=v;else delete ad[key];lsSet(ADDK,ad);return 'full';}
     if(c==='e'){var eo=elGet();if(v)eo[key]=v;else delete eo[key];lsSet(ELKEY,eo);return 'lite';}
+    if(c==='v'){var vo=vpGet();if(v)vo[key]=v;else delete vo[key];lsSet(VPKEY,vo);return 'lite';}
     if(c==='n'){var d=ndList(),r=d.indexOf(key);if(v&&r<0)d.push(key);if(!v&&r>=0)d.splice(r,1);lsSet(NDKEY,d);return 'lite';}
     if(c==='p'){var p=lsGet(PKEY,[]),q=p.indexOf(key);if(v&&q<0)p.push(key);if(!v&&q>=0)p.splice(q,1);lsSet(PKEY,p);return 'full';}
     return '';}
