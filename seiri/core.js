@@ -8,6 +8,7 @@ function seiriBuild(norm) {
   let adds = {}; try { adds = JSON.parse(localStorage.getItem('seiri-add-' + norm.date) || '{}') || {}; } catch (e) { const m = window.__seiriLs || {}; adds = m['seiri-add-' + norm.date] || {}; }
   const manual = Object.keys(adds).filter(id => adds[id] && adds[id].seats && adds[id].seats.length).map(id => Object.assign({ kids: 0, tel: '', req: '', memo: '' }, adds[id], { status: 'MANUAL', manual: id }));
   norm.bookings.forEach(b => { if (!b.seats) b.seats = []; });
+  norm.seats.forEach(s => { if (s.name === 'T18') s.blocked = false; }); // T18は食べログでネット受付を止めているだけ。店では4名席（T7とつなげて6名）として使う（12/19）
   const live = norm.bookings.concat(manual).filter(b => !/CANCEL/.test(b.status || '') && b.seats.length);
   live.forEach((b, i) => { b.id = i; });
   // 席が決まっていない予約（食べログノートの未配席）は表に入らないので、上に一覧で出す
@@ -22,8 +23,8 @@ function seiriBuild(norm) {
   (function () {
     const POOL = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9'].filter(n => norm.seats.some(s => s.name === n));
     if (!arrange || POOL.length < 9) return;
-    const BLOCKS = [[0, 1, 2, 3], [4, 5, 6, 7]];
-    const inPool = b => b.seats.length && b.seats.every(n => POOL.includes(n));
+    const BLOCKS = [[0, 1, 2, 3], [4, 5, 6]]; // T1〜T4・T5〜T7（12/19からT8は離れた3名席）
+    const inPool = b => b.seats.length && b.seats.every(n => POOL.includes(n)) && !(b.seats.length === 1 && b.seats[0] === 'T8' && b.n <= 3);
     const fixed = live.filter(b => !inPool(b) && b.seats.some(n => POOL.includes(n)))
       .map(b => ({ s: toM(b.from), e: toM(b.to), idx: b.seats.map(n => POOL.indexOf(n)).filter(i => i >= 0) }));
     const tb = live.filter(inPool).map(b => ({ b, s: toM(b.from), e: toM(b.to), k: Math.max(b.seats.length, Math.ceil(b.n / 2)), orig: b.seats.map(n => POOL.indexOf(n)) }))
@@ -49,6 +50,30 @@ function seiriBuild(norm) {
     if (tb.length > 0 && !tb.some(x => x.k > 4) && dfs(0)) {
       pl.forEach(p => { const ns = p.at.slice().sort((a, c) => a - c).map(i => POOL[i]); if (ns.join() !== p.x.b.seats.join()) { tNow.set(p.x.b, ns); tMoved++; } });
     } else if (tb.some(x => x.k > 1)) tOk = false;
+  })();
+
+  // ---- 6名のテーブル予約は T7＋T18（つなげると6名席・12/19 工藤さん）----
+  (function () {
+    if (!arrange || !['T7', 'T18'].every(n => norm.seats.some(s => s.name === n && !s.blocked))) return;
+    const cN = new Set(norm.seats.filter(isCounter).map(s => s.name));
+    live.filter(b => b.n === 6 && b.seats.length && !b.seats.some(n => cN.has(n))).sort((x, y) => toM(x.from) - toM(y.from)).forEach(b => {
+      const cur = tNow.get(b) || b.seats; if (cur.slice().sort().join() === 'T18,T7') return;
+      const a = toM(b.from), e = toM(b.to);
+      const seatOf = o => tNow.get(o) || o.seats;
+      const ov = (o, x, y) => toM(o.from) < y && x < toM(o.to);
+      const blockers = live.filter(o => o !== b && ov(o, a, e) && seatOf(o).some(n => n === 'T7' || n === 'T18'));
+      // T7・T18にいる小さい組は、同じくらいの空いている卓へよける（だめなら6名はそのまま）
+      const moveTo = new Map();
+      const freeAt = (t, o) => !live.some(x => x !== o && x !== b && ov(x, toM(o.from), toM(o.to)) && (moveTo.get(x) || seatOf(x)).includes(t))
+        && !Array.from(moveTo.entries()).some(([x, ts]) => x !== o && ov(x, toM(o.from), toM(o.to)) && ts.includes(t));
+      const okAll = blockers.every(o => {
+        if (seatOf(o).length !== 1 || o.n > 4) return false;
+        const pool = (o.n <= 2 ? ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T9'] : []).concat(o.n <= 3 ? ['T8'] : [], ['T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17'])
+          .filter(t => norm.seats.some(x => x.name === t && !x.blocked));
+        const t = pool.find(t => freeAt(t, o)); if (!t) return false; moveTo.set(o, [t]); return true;
+      });
+      if (okAll) { moveTo.forEach((ts, o) => tNow.set(o, ts)); tNow.set(b, ['T7', 'T18']); }
+    });
   })();
 
   // ---- カウンターの予約を、空いているテーブルへ振る（当日だけ）----
@@ -109,6 +134,13 @@ function seiriBuild(norm) {
       const holeR = o.st + b.k < N && !seatBusy(o.st + b.k, b) && (o.st + b.k + 1 === N || seatBusy(o.st + b.k + 1, b));
       o.hole = (holeL ? 1 : 0) + (holeR ? 1 : 0);
     });
+    if (mode === 'pair') { // 2席で1組（C1+C2・C3+C4…）。2名以上はペアの頭から、1名は空いているペアをひとりで（足りない時だけ相席）
+      out.forEach(o => {
+        if (b.k >= 2) o.al = o.st % 2 === 0 ? 0 : 3;
+        else { const pt = o.st % 2 === 0 ? o.st + 1 : o.st - 1; o.al = (pt >= N || !seatBusy(pt, b) ? 0 : 1) + (o.st % 2 === 0 ? 0 : 1); }
+      });
+      return out.sort((p, q) => p.al - q.al || q.keep - p.keep || p.st - q.st);
+    }
     if (mode === 'slot0' || mode === 'slot1') { // 2席ずつの「区切り」にそろえて置く（穴だらけにならない）
       const par = mode === 'slot0' ? 0 : 1;
       out.forEach(o => {
@@ -137,7 +169,8 @@ function seiriBuild(norm) {
   // いくつかの置き方を試して、点数が一番いいものを使う
   let bestSet = null, bestSc = -1;
   const scoreOf = () => placed.reduce((a, p) => { let k = 0; for (let x = p.start; x < p.start + p.b.k; x++) if (p.b.orig.includes(x)) k++; return a + k; }, 0);
-  for (const m of (arrange ? ['gap', 'slot1', 'slot0', 'pack'] : [])) {
+  const PAIR = cSeats[0] === 'C1'; // 2席で1組（12/19 工藤さん）
+  for (const m of (arrange ? (PAIR ? ['pair'] : ['gap', 'slot1', 'slot0', 'pack']) : [])) {
     mode = m; steps = 0; placed.length = 0;
     if (dfs(0)) { solved = true; const sc = scoreOf(); if (sc > bestSc) { bestSc = sc; bestSet = placed.map(p => ({ ...p })); } if (m === 'gap') break; }
   }
@@ -148,7 +181,7 @@ function seiriBuild(norm) {
   if (!solved && arrange) {
     let best = null;
     const orders = [cBook, cBook.slice().sort((a, b) => b.k - a.k || a.s - b.s), cBook.slice().sort((a, b) => (b.e - b.s) * b.k - (a.e - a.s) * a.k)];
-    for (const ord of orders) for (const m of ['pack', 'slot0', 'slot1', 'gap']) {
+    for (const ord of orders) for (const m of (PAIR ? ['pair'] : ['pack', 'slot0', 'slot1', 'gap'])) {
       mode = m; placed.length = 0; const left = [];
       ord.forEach(b => { const c = cands(b); if (c.length) placed.push({ b, start: c[0].st }); else left.push(b); });
       const lp = left.reduce((x, b) => x + b.k, 0);
@@ -158,8 +191,8 @@ function seiriBuild(norm) {
     placed.length = 0; best.set.forEach(p => placed.push(p)); best.left.forEach(b => cLeft.push(b));
     solved = true;
   }
-  // 仕上げ: 1組ずつ「もっと良い場所」へ動かす（隣を1席あける・元の席に近づける）
-  if (solved) {
+  // 仕上げ: 1組ずつ「もっと良い場所」へ動かす（隣を1席あける・元の席に近づける）。2席1組のときはしない
+  if (solved && !PAIR) {
     const freeFor = (p, st) => { for (let x = st; x < st + p.b.k; x++) if (placed.some(q => q !== p && q.start <= x && x < q.start + q.b.k && overlaps(q.b, p.b))) return false; return true; };
     const nbFree = (p, x) => x < 0 || x >= N || !placed.some(q => q !== p && q.start <= x && x < q.start + q.b.k && overlaps(q.b, p.b));
     const score = () => placed.reduce((a, p) => { let k = 0; for (let x = p.start; x < p.start + p.b.k; x++) if (p.b.orig.includes(x)) k++; return a + 4 * nbFree(p, p.start - 1) + 4 * nbFree(p, p.start + p.b.k) + k; }, 0);
@@ -269,13 +302,14 @@ function seiriBuild(norm) {
 
   // テーブル・個室（そのまま）
   const tSeats = norm.seats.filter(s => !isCounter(s)).map(s => s.name);
+  if (tSeats.includes('T7') && tSeats.includes('T18')) { tSeats.splice(tSeats.indexOf('T18'), 1); tSeats.splice(tSeats.indexOf('T7') + 1, 0, 'T18'); } // T18はT7の隣（12/19）
   const tGrid = grid(tSeats); let tHtml = '';
   live.filter(b => seatsNow(b).some(n => tSeats.includes(n))).forEach(b => {
     const ts = tNow.get(b) || b.seats;
     const idx = ts.map(n => tSeats.indexOf(n)).filter(i => i >= 0).sort((a, c) => a - c);
     const contiguous = idx.every((v, j) => j === 0 || v === idx[j - 1] + 1);
     if (contiguous) tHtml += box(b, idx[0] * RH, idx.length * RH, 'st', toT.has(b) ? 'カウンターから' : idx.length > 1 ? ts.join('+') : '');
-    else idx.forEach(i => { tHtml += box(b, i * RH, RH, 'st', ts.join('+')); });
+    else idx.forEach(i => { tHtml += box(b, i * RH, RH, 'st', '🔗' + ts.join('+') + 'で' + b.n + '名'); });
   });
 
   // 空き枠: 20時までに1時間半（90分）空いている席に、赤線の空白枠
@@ -404,6 +438,8 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .bx .rq{color:#ffd400}
 .bx .elb{display:inline-block;font-size:11px;font-weight:bold;background:#0d47a1;color:#fff;border-radius:3px;padding:0 3px;margin-left:3px;line-height:1.4}
 .bx.el{box-shadow:inset 0 0 0 3px #0d47a1}
+.bx .wmb{display:inline-block;font-size:11px;font-weight:bold;background:#fff;color:#333;border-radius:3px;padding:0 3px;margin-left:3px;line-height:1.4;text-shadow:none}
+.bx.hl{outline:4px solid #00b0ff;outline-offset:1px;z-index:4}
 .bx.vip{background:linear-gradient(135deg,#ff1f7a 0%,#ff8a00 55%,#ffd400 100%)!important;color:#fff!important;border:3px solid #ffd700!important;box-shadow:0 0 0 2px #b8860b,0 0 12px 3px rgba(255,40,140,.75)!important;text-shadow:0 1px 2px rgba(0,0,0,.55);z-index:3}
 .bx.vip.el{box-shadow:inset 0 0 0 3px #0d47a1,0 0 12px 3px rgba(255,40,140,.75)!important}
 .bx .vpb{display:inline-block;font-size:11px;font-weight:bold;background:#fff;color:#d4006a;border:1px solid #ffd700;border-radius:3px;padding:0 3px;margin-left:3px;line-height:1.4;text-shadow:none}
@@ -538,7 +574,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function clashes(id,seats,a,e){var out=[];document.querySelectorAll('.plot .bx').forEach(function(o){if(o.getAttribute('data-id')===id||o.classList.contains('cxl')||o.classList.contains('park'))return;
     var oa=+o.getAttribute('data-a'),oe=+o.getAttribute('data-b');if(!(oa<e&&a<oe))return;
     if(seatsOfBox(o).some(function(n){return seats.indexOf(n)>=0;})){var nm=((o.querySelector('.nm')||{}).textContent||'')+' 様（'+o.getAttribute('data-t')+(o.classList.contains('arr')?'・来店済み':'')+'）';if(out.indexOf(nm)<0)out.push(nm);}});return out;}
-  function capOf(x){if(/^C\\d+$/.test(x))return 1;if(/^T[1-9]$/.test(x))return 2;if(/^T1[6-8]$/.test(x))return 5;if(/^T\\d+$/.test(x))return 4;return 99;}
+  function capOf(x){if(/^C\\d+$/.test(x))return 1;if(x==='T8')return 3;if(x==='T18')return 4;if(/^T[1-9]$/.test(x))return 2;if(/^T1[67]$/.test(x))return 5;if(/^T\\d+$/.test(x))return 4;return 99;}
   function capOk(seats,n){var c=seats.reduce(function(s,x){return s+capOf(x);},0);return c>=n||window.confirm(n+'名なのに、えらんだ席は'+c+'名分です（'+seats.join('+')+'）。\\nこのままでいいですか？');}
   function clashOk(list){return !list.length||window.confirm('この席は\\n'+list.join('\\n')+'\\nと時間がかぶっています。このまま置いて大丈夫ですか？');}
   function rowsOf(pl){return pl.getAttribute('data-rows').split('|');}
@@ -613,6 +649,11 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   var VPKEY='seiri-vip-'+DATE;function vpGet(){return lsGet(VPKEY,{});}
   function vpPaint(){var o=vpGet();document.querySelectorAll('.plot .bx').forEach(function(b){var v=o[b.getAttribute('data-k')],on=!!v,t=b.querySelector('.vpb');b.classList.toggle('vip',on);
     if(on&&!t){t=document.createElement('span');t.className='vpb';var nm=b.querySelector('.nm');if(nm&&nm.nextSibling)b.insertBefore(t,nm.nextSibling);else b.appendChild(t);}if(t){if(on)t.textContent='★';else t.parentNode.removeChild(t);}});}
+  var WMKEY='seiri-wm-'+DATE;function wmGet(){return lsGet(WMKEY,{});}
+  function wmPaint(){var o=wmGet();document.querySelectorAll('.plot .bx').forEach(function(b){var v=o[b.getAttribute('data-k')],t=b.querySelector('.wmb');
+    if(v&&!t){t=document.createElement('span');t.className='wmb';var pp=b.querySelector('.pp');if(pp&&pp.nextSibling)b.insertBefore(t,pp.nextSibling);else b.appendChild(t);}if(t){if(v)t.textContent='📝';else t.parentNode.removeChild(t);}});}
+  // メニューを開いている組の枠を全部光らせる（離れた席をつないで使う組がわかるように）
+  setInterval(function(){if(!document.getElementById('sp'))document.querySelectorAll('.bx.hl').forEach(function(b){b.classList.remove('hl');});},400);
   var AKEY='seiri-arr-'+DATE;
   function arrList(){try{return JSON.parse(localStorage.getItem(AKEY)||'[]');}catch(e){return window.__seiriArr||[];}}
   function arrSave(a){window.__seiriArr=a;try{localStorage.setItem(AKEY,JSON.stringify(a));}catch(e){}}
@@ -620,7 +661,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function csPaint(){var done={};document.querySelectorAll('.plot .bx[data-cs]').forEach(function(b){var cs=b.getAttribute('data-cs'),id=b.getAttribute('data-id');if(!cs||b.classList.contains('park')){b.classList.remove('csx');return;}
     if(!(id in done)){var want=/カウンター/.test(cs)?'C':/個室/.test(cs)?'K':/テーブル/.test(cs)?'T':'';var ss=seatsOf(id);done[id]=!!want&&ss.length>0&&ss.some(function(n){return csKind(n)!==want;});}
     b.classList.toggle('csx',done[id]);});}
-  function arrPaint(){csPaint();elPaint();vpPaint();var a=arrList();document.querySelectorAll('.plot .bx').forEach(function(b){b.classList.toggle('arr',a.indexOf(b.getAttribute('data-k'))>=0);});}
+  function arrPaint(){csPaint();elPaint();vpPaint();wmPaint();var a=arrList();document.querySelectorAll('.plot .bx').forEach(function(b){b.classList.toggle('arr',a.indexOf(b.getAttribute('data-k'))>=0);});}
   arrPaint();
 
   // 確定: 今の席をこのiPadに保存し、開き直しても自動更新でも同じ並びにする
@@ -651,7 +692,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   // 確定のあとに入った予約: 確定した並びは動かさず、空いている席へ入れる（空きがなければ一時置き）。「新」の印をつける
   (function placeNew(){var f=fixGet();if(!f||!f.seats)return;f.nw=f.nw||{};var mv=lsGet(MKEY,{}),pk=lsGet(PKEY,[]),cx=cxList(),ch=0;
     var rowsC=[],rowsT=[];document.querySelectorAll('.plot').forEach(function(pl){if(pl.classList.contains('pc'))rowsC=rowsC.concat(rowsOf(pl));else rowsT=rowsT.concat(rowsOf(pl));});
-    var T2=['T1','T2','T3','T4','T5','T6','T7','T8','T9'],T4=['T10','T11','T12','T13','T14','T15','T16','T17','T18'],BLOCKS=[['T1','T2','T3','T4'],['T5','T6','T7','T8']];
+    var T2=['T1','T2','T3','T4','T5','T6','T7','T8','T9'],T4=['T10','T11','T12','T13','T14','T15','T16','T17','T18'],BLOCKS=[['T1','T2','T3','T4'],['T5','T6','T7']];
     var news=uniqBoxes().filter(function(b){var k=b.getAttribute('data-k');return !f.seats[k]&&!mv[k]&&pk.indexOf(k)<0&&cx.indexOf(k)<0;})
       .sort(function(x,y){return (+y.getAttribute('data-p'))-(+x.getAttribute('data-p'))||(+x.getAttribute('data-a'))-(+y.getAttribute('data-a'));});
     var wait={};news.forEach(function(b){wait[b.getAttribute('data-id')]=1;});
@@ -662,13 +703,17 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       var allT2=cur0.length&&cur0.every(function(x){return T2.indexOf(x)>=0;}),enough=isC?cur0.length>=n:cur0.reduce(function(t,x){return t+capOf(x);},0)>=n;
       if(cur0.length&&enough&&cur0.every(function(x){return !bz[x];}))want=cur0;
       if(!want&&!isC&&allT2&&(cur0.length>1||n>2)){var L=Math.max(cur0.length,Math.ceil(n/2));BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L<=bl.length;st++){var c=bl.slice(st,st+L);if(c.every(ok))want=c;}});}
-      if(!want&&n<=4&&(!isC||(C2T==='want'&&/テーブル/.test(q)))){var pool=n<=2?T2.concat(T4):T4;for(var i=0;i<pool.length;i++)if(ok(pool[i])){want=[pool[i]];break;}
+      if(!want&&n<=4&&(!isC||(C2T==='want'&&/テーブル/.test(q)))){var pool=n<=2?T2.concat(T4):n===3?T4.concat(['T8']):T4;for(var i=0;i<pool.length;i++)if(ok(pool[i])){want=[pool[i]];break;}
         if(!want&&n>2){var L2=Math.ceil(n/2);BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L2<=bl.length;st++){var c=bl.slice(st,st+L2);if(c.every(ok))want=c;}});}}
-      if(!want&&!isC&&n===5){var P5=['T16','T17','T18'];for(var i5=0;i5<P5.length;i5++)if(ok(P5[i5])){want=[P5[i5]];break;}}
+      if(!want&&!isC&&n===5){var P5=['T16','T17'];for(var i5=0;i5<P5.length;i5++)if(ok(P5[i5])){want=[P5[i5]];break;}}
+      if(!want&&!isC&&n===6&&ok('T7')&&ok('T18'))want=['T7','T18'];
       if(!want&&!isC&&n>=6&&n<=8){var P6=['T10','T11','T12','T13','T14','T15','T16','T17','T18'].filter(ok);if(P6.length>=2){for(var i6=0;!want&&i6+1<P6.length;i6++){if(+P6[i6+1].slice(1)===+P6[i6].slice(1)+1)want=[P6[i6],P6[i6+1]];}if(!want)want=[P6[0],P6[1]];}}
       if(!want&&isC){var need=Math.max(1,Math.min(n,rowsC.length)),best=null,o0=rowsC.indexOf(cur0[0]);
         for(var st=0;st+need<=rowsC.length;st++){var c=rowsC.slice(st,st+need);if(!c.every(ok))continue;
-          var sc=(st===0||ok(rowsC[st-1])?1:0)+(st+need===rowsC.length||ok(rowsC[st+need])?1:0),d=o0>=0?Math.abs(st-o0):st;
+          var hn=+String(c[0]).slice(1),sc;
+          if(hn>=1){var lastN=+String(c[need-1]).slice(1),pt=lastN%2?'C'+(lastN+1):'C'+(lastN-1);sc=need>=2?(hn%2?4:0)+(need%2&&ok(pt)?1:0):(ok(pt)||rowsC.indexOf(pt)<0?2:0)+(hn%2?1:0);}
+          else sc=(st===0||ok(rowsC[st-1])?1:0)+(st+need===rowsC.length||ok(rowsC[st+need])?1:0);
+          var d=o0>=0?Math.abs(st-o0):st;
           if(!best||sc>best.sc||(sc===best.sc&&d<best.d))best={c:c,sc:sc,d:d};}
         if(best)want=best.c;}
       f.nw[k]=1;ch++;
@@ -692,11 +737,12 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function openMenu(bx){var id=bx.getAttribute('data-id'),k=bx.getAttribute('data-k'),came=arrList().indexOf(k)>=0;
     var nm=bx.getAttribute('data-fn')||(bx.querySelector('.nm')||{}).textContent||'',p=+bx.getAttribute('data-p')||1,tt=bx.getAttribute('data-t')||'',q=bx.getAttribute('data-q')||'',tel=bx.getAttribute('data-tel')||'';
     var old=document.getElementById('sp');if(old)old.parentNode.removeChild(old);
+    document.querySelectorAll('.bx.hl').forEach(function(x){x.classList.remove('hl');});if(boxesOf(id).length>1)boxesOf(id).forEach(function(x){x.classList.add('hl');});
     var sp=document.createElement('div');sp.id='sp';sp.dataset.t=Date.now();
     var e=function(x){return String(x).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});};
     var tt2=String(tt).replace(/(\\d\\d:\\d\\d):\\d\\d/g,'$1');
     sp.innerHTML='<div class="cd mn"><h3>'+e(nm)+' 様　'+p+'名　'+e(tt2)+(tel?'　<span class="tl">📞 '+e(tel)+'</span>':'')+'</h3><p class="sm">席: '+e(seatsOf(id).join('+'))+(bx.getAttribute('data-cs')?'　<b style="color:'+(bx.classList.contains('csx')?'#d50000':'#333')+'">指定：'+e(bx.getAttribute('data-cs'))+(bx.classList.contains('csx')?'（ちがう席にいます）':'')+'</b>':'　指定なし')+(came?'　<b style="color:#1e7a3c">来店済み</b>':'')+'</p>'+(q?'<p class="sm" style="color:#c45a00">'+e(q)+'</p>':'')
-      +(vpGet()[k]?'<p class="sm" style="color:#d4006a;font-weight:bold">★ 特別なお客さん：'+e(vpGet()[k])+'</p>':'')+(elGet()[k]?'<p class="sm" style="color:#0d47a1;font-weight:bold">☎ 入電あり：'+e(elGet()[k])+'（キャンセル・消すはできません）</p>':'')+'<div class="mb mg"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を<br>取り消す':'ご来店')+'</button><button class="gone1">時間短縮<br>（帰った）</button>'+'<button class="tm1">時間変更</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの<br>時間に戻す</button>':'')+'<button class="seat">席の変更</button><button class="park1">一時保管</button>'+(elGet()[k]?'<button class="el0" style="color:#0d47a1;border-color:#0d47a1">入電ありを<br>外す</button>':'<button class="el1" style="color:#0d47a1;border-color:#0d47a1">☎ 入電あり</button>')+(vpGet()[k]?'<button class="vp0" style="color:#d4006a;border-color:#d4006a">特別を<br>外す</button>':'<button class="vp1" style="color:#fff;background:linear-gradient(135deg,#ff1f7a,#ff8a00);border-color:#ffd700">★ 特別な<br>お客さん</button>')+(manIdOf(k)?'<button class="ed1">名前・メモ<br>を直す</button><button class="del1" style="color:#c00000;border-color:#c00000">この枠を<br>消す</button>':'')+'<button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを<br>取り消す':'予約<br>キャンセル')+'</button><button class="cx">閉じる</button></div></div>';
+      +(wmGet()[k]?'<p class="sm" style="font-weight:bold">📝 メモ：'+e(wmGet()[k])+'</p>':'')+(vpGet()[k]?'<p class="sm" style="color:#d4006a;font-weight:bold">★ 特別なお客さん：'+e(vpGet()[k])+'</p>':'')+(elGet()[k]?'<p class="sm" style="color:#0d47a1;font-weight:bold">☎ 入電あり：'+e(elGet()[k])+'（キャンセル・消すはできません）</p>':'')+'<div class="mb mg"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を<br>取り消す':'ご来店')+'</button><button class="gone1">時間短縮<br>（帰った）</button>'+'<button class="tm1">時間変更</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの<br>時間に戻す</button>':'')+'<button class="seat">席の変更</button><button class="park1">一時保管</button>'+(elGet()[k]?'<button class="el0" style="color:#0d47a1;border-color:#0d47a1">入電ありを<br>外す</button>':'<button class="el1" style="color:#0d47a1;border-color:#0d47a1">☎ 入電あり</button>')+(vpGet()[k]?'<button class="vp0" style="color:#d4006a;border-color:#d4006a">特別を<br>外す</button>':'<button class="vp1" style="color:#fff;background:linear-gradient(135deg,#ff1f7a,#ff8a00);border-color:#ffd700">★ 特別な<br>お客さん</button>')+(manIdOf(k)?'':'<button class="wm1">📝 メモ'+(wmGet()[k]?'を<br>直す':'を<br>書く')+'</button>')+(manIdOf(k)?'<button class="ed1">名前・メモ<br>を直す</button><button class="del1" style="color:#c00000;border-color:#c00000">この枠を<br>消す</button>':'')+'<button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを<br>取り消す':'予約<br>キャンセル')+'</button><button class="cx">閉じる</button></div></div>';
     document.body.appendChild(sp);
     sp.addEventListener('click',function(ev){var t=ev.target.closest('button');if(ev.target===sp&&Date.now()-sp.dataset.t<600)return;
       if(ev.target===sp||(t&&t.classList.contains('cx'))){sp.parentNode.removeChild(sp);return;}if(!t)return;
@@ -708,6 +754,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(t.classList.contains('tm1')){sp.parentNode.removeChild(sp);openTime(bx);return;}
       if(t.classList.contains('ext1')){var a2=+bx.getAttribute('data-a'),e2=Math.min(T1,+bx.getAttribute('data-b')+15);if(!clashOk(clashes(id,seatsOf(id),a2,e2)))return;sp.parentNode.removeChild(sp);timeSet(id,k,a2,e2,0);return;}
       if((t.classList.contains('del1')||(t.classList.contains('cx1')&&cxList().indexOf(k)<0))&&elGet()[k]){alert('入電ありの予約です（'+elGet()[k]+'）。キャンセル・消すはできません。\\n先に「入電ありを外す」を押してください。');return;}
+      if(t.classList.contains('wm1')){var wv=window.prompt('メモ（ほかのタブレットにも出ます。空にすると消えます）',wmGet()[k]||'');if(wv===null)return;snap();var wo=wmGet();wv=String(wv).trim();if(wv)wo[k]=wv;else delete wo[k];lsSet(WMKEY,wo);wmPaint();sp.parentNode.removeChild(sp);return;}
       if(t.classList.contains('vp1')){var vv=window.prompt('特別なお客さんのメモ（例：オーナーのお知り合い）。空のままでもOK','');if(vv===null)return;snap();var vo=vpGet();vo[k]=String(vv).trim()||'特別なお客さん';lsSet(VPKEY,vo);vpPaint();sp.parentNode.removeChild(sp);return;}
       if(t.classList.contains('vp0')){if(!confirm('特別なお客さんの印を外しますか？'))return;snap();var vo2=vpGet();delete vo2[k];lsSet(VPKEY,vo2);vpPaint();sp.parentNode.removeChild(sp);return;}
       if(t.classList.contains('el1')){var v=window.prompt('入電の内容（例：15分遅れます）。空のままでもOK','');if(v===null)return;snap();var eo=elGet();eo[k]=String(v).trim()||'入電あり';lsSet(ELKEY,eo);elPaint();sp.parentNode.removeChild(sp);return;}
@@ -886,7 +933,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function shPin(){return lsGet('seiri-pin','');}
   function rpc(fn,args){return fetch(SHU+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':SHK,'Authorization':'Bearer '+SHK,'Content-Type':'application/json'},body:JSON.stringify(args)}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
   function items(){var o={};arrList().forEach(function(k){o['a:'+k]=1;});cxList().forEach(function(k){o['c:'+k]=1;});var t=tmGet();Object.keys(t).forEach(function(k){o['t:'+k]=t[k];});
-    var mv=lsGet(MKEY,{});Object.keys(mv).forEach(function(k){o['m:'+k]=mv[k];});lsGet(PKEY,[]).forEach(function(k){o['p:'+k]=1;});var f=fixGet();if(f)o.fix=f;var ad=addGet();Object.keys(ad).forEach(function(i){if(ad[i])o['x:'+i]=ad[i];});ndList().forEach(function(k){o['n:'+k]=1;});var el=elGet();Object.keys(el).forEach(function(k){o['e:'+k]=el[k];});var vp=vpGet();Object.keys(vp).forEach(function(k){o['v:'+k]=vp[k];});return o;}
+    var mv=lsGet(MKEY,{});Object.keys(mv).forEach(function(k){o['m:'+k]=mv[k];});lsGet(PKEY,[]).forEach(function(k){o['p:'+k]=1;});var f=fixGet();if(f)o.fix=f;var ad=addGet();Object.keys(ad).forEach(function(i){if(ad[i])o['x:'+i]=ad[i];});ndList().forEach(function(k){o['n:'+k]=1;});var el=elGet();Object.keys(el).forEach(function(k){o['e:'+k]=el[k];});var vp=vpGet();Object.keys(vp).forEach(function(k){o['v:'+k]=vp[k];});var wm=wmGet();Object.keys(wm).forEach(function(k){o['w:'+k]=wm[k];});return o;}
   function same(a,b){return JSON.stringify(a)===JSON.stringify(b);}
   function syGet(){return lsGet(SYK,{rev:0,last:null});}
   function shSt(t,c){var e=document.getElementById('shSt');if(e){e.textContent=t;e.style.color=c||'#1e7a3c';}}
@@ -909,6 +956,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     if(c==='x'){var ad=addGet();if(v)ad[key]=v;else delete ad[key];lsSet(ADDK,ad);return 'full';}
     if(c==='e'){var eo=elGet();if(v)eo[key]=v;else delete eo[key];lsSet(ELKEY,eo);return 'lite';}
     if(c==='v'){var vo=vpGet();if(v)vo[key]=v;else delete vo[key];lsSet(VPKEY,vo);return 'lite';}
+    if(c==='w'){var wo=wmGet();if(v)wo[key]=v;else delete wo[key];lsSet(WMKEY,wo);return 'lite';}
     if(c==='n'){var d=ndList(),r=d.indexOf(key);if(v&&r<0)d.push(key);if(!v&&r>=0)d.splice(r,1);lsSet(NDKEY,d);return 'lite';}
     if(c==='p'){var p=lsGet(PKEY,[]),q=p.indexOf(key);if(v&&q<0)p.push(key);if(!v&&q>=0)p.splice(q,1);lsSet(PKEY,p);return 'full';}
     return '';}
