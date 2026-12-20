@@ -397,6 +397,7 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .bx.nw{box-shadow:inset 0 0 0 3px #ff6d00}.bx.nw .nm::before{content:"新";background:#ff6d00;color:#fff;font-weight:bold;border-radius:3px;padding:0 3px;margin-right:3px}
 .nwn{background:#fff1e0;border:2px solid #ff6d00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#7a3300;line-height:1.6}
 #upd{font-weight:bold;font-size:14px}
+#sp .ad .h1b{display:block;width:100%;font-size:19px;font-weight:bold;padding:10px;margin:6px 0;background:#e3f2fd;border:2px solid #1565c0;color:#0d47a1;border-radius:8px}#sp.h1 .h1b{background:#1565c0;color:#fff}#sp .ad .hq{display:none}#sp.h1 .ad .hq{display:block}#sp.h1 .ad .nmw,#sp.h1 .ad .row2{display:none}#sp .ad .hqb{display:flex;flex-wrap:wrap;gap:6px}#sp .ad .hqb button{font-size:17px;padding:8px 10px;min-width:64px}#sp .ad .hqb button.on{background:#1565c0;color:#fff;border-color:#1565c0}
 #sp .ad label{display:block;font-weight:bold;margin:8px 0 3px}#sp .ad input,#sp .ad select{font-size:18px;padding:6px;width:100%;box-sizing:border-box}#sp .ad .nb{display:flex;flex-wrap:wrap;gap:6px}#sp .ad .nb button{font-size:18px;min-width:48px;padding:8px}#sp .ad .nb button.on{background:#ff6d00;color:#fff;border-color:#ff6d00}#sp .ad .row2{display:flex;gap:8px}#sp .ad .row2>div{flex:1}#upd.old{color:#c62828}
 .bx.ov{outline:3px solid #ff2d2d;outline-offset:-3px}
 .hint{font-size:12px;color:#666}
@@ -503,7 +504,7 @@ td.b{font-weight:bold}
 #alerts .fs{font-size:14px;background:#2b3a2d;border-radius:6px;padding:3px 8px}#alerts .tg{font-size:14px;font-weight:bold;padding:5px 10px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer}
 #alerts .nw{background:#fff8d6;color:#5a3d00;border-radius:8px;padding:4px 2px 4px 10px;font-size:14px;display:inline-flex;gap:4px;align-items:center}#alerts .nw.del{background:#ffe3e3;color:#8a0000}
 #alerts .nx{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:inherit;padding:2px 8px}
-#alerts .rt{margin-left:auto;display:flex;gap:6px}#alerts .rt button.adda{background:#ff6d00;border-color:#ff6d00;font-size:17px;padding:8px 16px}#alerts .nxa{font-size:14px;font-weight:bold;padding:5px 12px;border-radius:8px;border:2px solid #fff8d6;background:transparent;color:#fff8d6;cursor:pointer}#addBtn{display:none}
+#alerts .rt{margin-left:auto;display:flex;gap:6px}#alerts .rt button.dupa{font-size:16px;padding:8px 12px}#alerts .rt button.dupa.hot{background:#c62828;border-color:#c62828;color:#fff}#sp .du .it{border:1px solid #ddd;border-radius:8px;padding:8px;margin:8px 0}#sp .du .it b{color:#c62828}#sp .du .sg{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}#sp .du .sg button{font-size:16px;padding:8px 10px;background:#e8f5e9;border:2px solid #2e7d32;border-radius:8px}#sp .du .sg button.sw{background:#fff3e0;border-color:#ef6c00}#sp .du .no{color:#777;font-size:14px;margin-top:4px}#alerts .rt button.adda{background:#ff6d00;border-color:#ff6d00;font-size:17px;padding:8px 16px}#alerts .nxa{font-size:14px;font-weight:bold;padding:5px 12px;border-radius:8px;border:2px solid #fff8d6;background:transparent;color:#fff8d6;cursor:pointer}#addBtn{display:none}
 #alerts .rt button{font-size:14px;padding:6px 12px;border-radius:6px;border:1px solid #fff;background:transparent;color:#fff;font-weight:bold;cursor:pointer}
 #alerts .rt button:disabled{opacity:.35;cursor:default}
 @keyframes blinkSo{50%{box-shadow:0 0 0 5px #ff8c00}}@keyframes blinkLa{50%{box-shadow:0 0 0 5px #e53935}}
@@ -596,6 +597,47 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   function follow(){if(!cur||!cur.moved)return;cur.bx.style.transform='translateY('+(lastY+window.scrollY-cur.py)+'px)';}
 
 
+
+  // ===== ダブり探し: 同じ席で時間が重なっている組を見つけて、空き席・入れ替えの案を出す =====
+  function dupInfo(){var m={};uniqBoxes().forEach(function(b){if(b.classList.contains('cxl')||b.classList.contains('park'))return;var id=b.getAttribute('data-id');
+      m[id]={id:id,b:b,a:+b.getAttribute('data-a'),e:+b.getAttribute('data-b'),n:+b.getAttribute('data-p')||1,s:seatsOf(id),arr:b.classList.contains('arr')};});return m;}
+  function dupList(){var m=dupInfo(),ids=Object.keys(m),out=[];
+    for(var i=0;i<ids.length;i++)for(var j=i+1;j<ids.length;j++){var x=m[ids[i]],y=m[ids[j]];if(!(x.a<y.e&&y.a<x.e))continue;
+      var sh=x.s.filter(function(q){return y.s.indexOf(q)>=0&&q!=='C0';});if(sh.length)out.push({x:x,y:y,sh:sh});}
+    return out;}
+  function freeFor(m,seats,a,e,ign){return Object.keys(m).every(function(k){var o=m[k];if(ign.indexOf(k)>=0)return true;if(!(o.a<e&&a<o.e))return true;return !o.s.some(function(q){return seats.indexOf(q)>=0;});});}
+  function dupCands(m,x,ign){var isC=x.s.length&&x.s.every(function(q){return /^C/.test(q);}),out=[];
+    if(isC){var rows=[];for(var i=1;i<=20;i++)rows.push('C'+i);var need=Math.max(x.s.length,1);
+      for(var st=0;st+need<=rows.length;st++){var c=rows.slice(st,st+need);if(c.join()===x.s.join())continue;if(!freeFor(m,c,x.a,x.e,ign))continue;out.push({s:c,sc:(need>=2&&st%2===0?0:need>=2?2:1)});}
+      out.sort(function(p,q){return p.sc-q.sc;});}
+    else if(x.s.length===1){var all=[];document.querySelectorAll('.plot').forEach(function(pl){if(pl.classList.contains('pc'))return;rowsOf(pl).forEach(function(r){all.push(r);});});
+      all.forEach(function(r){if(r===x.s[0]||capOf(r)<x.n)return;if(!freeFor(m,[r],x.a,x.e,ign))return;out.push({s:[r],sc:capOf(r)-x.n+(/^個室/.test(r)?3:0)});});
+      out.sort(function(p,q){return p.sc-q.sc;});}
+    return out.slice(0,2);}
+  function dupSwaps(m,x,y){var out=[];Object.keys(m).forEach(function(k){var z=m[k];if(k===x.id||k===y.id||z.arr)return;if(z.s.length!==y.s.length)return;
+      var yc=/^C/.test(y.s[0]),zc=/^C/.test(z.s[0]);if(yc!==zc)return;if(!yc&&capOf(z.s[0])<y.n)return;if(!yc&&capOf(y.s[0])<z.n)return;
+      if(freeFor(m,z.s,y.a,y.e,[y.id,z.id])&&freeFor(m,y.s,z.a,z.e,[y.id,z.id,x.id])&&!(z.a<x.e&&x.a<z.e&&z.s.some(function(q){return x.s.indexOf(q)>=0;})))out.push(z);});
+    return out.slice(0,1);}
+  function dupMove(id,seats){var b=boxesOf(id)[0];if(!b)return;snap();render(id,seats);edited();overlaps();if(typeof arrPaint==='function')arrPaint();trayPaint();}
+  function dupOpen(){var old=document.getElementById('sp');if(old)old.parentNode.removeChild(old);
+    var e=function(v){return String(v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
+    var m=dupInfo(),L=dupList(),acts=[],h='<div class="cd du"><h3>🔍 ダブり探し</h3>';
+    function nm(o){return e(o.b.getAttribute('data-fn')||'')+' 様 '+o.n+'名 '+hm(o.a)+'〜'+hm(o.e);}
+    if(!L.length)h+='<p>ダブっている席はありません。</p>';
+    else h+='<p class="sm">同じ席で時間が重なっている組が '+L.length+'件 あります。緑のボタンで空いている席へ動かします。</p>';
+    L.forEach(function(d){var x=d.x,y=d.y;
+      // 来店済み・先に来る方を残し、もう一方を動かす案を先に出す
+      var mvF=(y.arr&&!x.arr)||(!x.arr&&x.a>y.a)?[x,y]:[y,x];
+      h+='<div class="it"><b>'+e(d.sh.join('+'))+'</b> がダブっています<br>・'+nm(x)+'（'+e(x.s.join('+'))+'）<br>・'+nm(y)+'（'+e(y.s.join('+'))+'）<div class="sg">';var any=0;
+      mvF.forEach(function(o){if(o.arr)return;dupCands(m,o,[o.id]).forEach(function(c){acts.push({id:o.id,s:c.s});any=1;h+='<button data-a="'+(acts.length-1)+'">'+e((o.b.getAttribute('data-fn')||'').split(' ')[0])+' 様 → '+e(c.s.join('+'))+' が空いています　動かす</button>';});});
+      if(!any){var o2=mvF[0];dupSwaps(m,mvF[1],o2).forEach(function(z){acts.push({id:o2.id,s:z.s,sw:z.id,ss:o2.s});any=1;h+='<button class="sw" data-a="'+(acts.length-1)+'">入れ替え：'+e((o2.b.getAttribute('data-fn')||'').split(' ')[0])+' 様 ⇄ '+e((z.b.getAttribute('data-fn')||'').split(' ')[0])+' 様（'+e(z.s.join('+'))+'）</button>';});}
+      h+='</div>'+(any?'':'<div class="no">空いている席が見つかりません。時間変更か一時保管で調整してください。</div>')+'</div>';});
+    h+='<div class="ft"><button class="cx">とじる</button></div></div>';
+    var sp=document.createElement('div');sp.id='sp';sp.dataset.t=Date.now();sp.innerHTML=h;document.body.appendChild(sp);
+    sp.addEventListener('click',function(ev){var t=ev.target.closest('button');if(ev.target===sp&&Date.now()-sp.dataset.t<600)return;if(ev.target===sp||(t&&t.classList.contains('cx'))){sp.parentNode.removeChild(sp);return;}if(!t)return;
+      var a=acts[+t.getAttribute('data-a')];if(!a)return;sp.parentNode.removeChild(sp);
+      if(a.sw){snap();render(a.id,a.s);render(a.sw,a.ss);edited();overlaps();if(typeof arrPaint==='function')arrPaint();trayPaint();}else dupMove(a.id,a.s);
+      setTimeout(function(){if(dupList().length)dupOpen();},120);});}
   // ===== ＋新規のお客さん: 整理表の中で枠を足す（食べログには入らない・共有中はほかのタブレットにも出る） =====
   var ADDK='seiri-add-'+DATE;
   function addGet(){return lsGet(ADDK,{})||{};}
@@ -608,8 +650,10 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var groups=[];document.querySelectorAll('.plot').forEach(function(pl){groups.push({lab:pl.classList.contains('pc')?'カウンター':'テーブル・個室',rows:rowsOf(pl)});});
     var sp=document.createElement('div');sp.id='sp';sp.dataset.t=Date.now();var n=2,sel=[];
     var h='<div class="cd ad"><h3>＋新規のお客さん</h3><p class="sm">整理表にだけ枠を足します（食べログノートには入りません）。共有中のタブレットにも出ます。</p>'
-      +'<label>お名前</label><input id="adN" value="" placeholder="お名前（例：やまだ）" autocomplete="off">'
-      +'<label>メモ</label><input id="adM" value="" placeholder="例：電話予約・誕生日・子ども椅子" autocomplete="off">'
+      +'<button class="h1b">⏱ 1時間枠（時間・人数・席を押すだけ）</button>'
+      +'<div class="hq"><label>何時の枠？（60分）</label><div class="hqb">'+(function(){var o='';for(var m=T0;m<=T1-60;m+=30)o+='<button class="hqt'+(m===st?' on':'')+'" data-m="'+m+'">'+hm(m)+'</button>';return o;})()+'</div></div>'
+      +'<div class="nmw"><label>お名前</label><input id="adN" value="" placeholder="お名前（例：やまだ）" autocomplete="off">'
+      +'<label>メモ</label><input id="adM" value="" placeholder="例：電話予約・誕生日・子ども椅子" autocomplete="off"></div>'
       +'<label>人数</label><div class="nb">'+[1,2,3,4,5,6,7,8].map(function(i){return '<button class="np'+(i===n?' on':'')+'" data-n="'+i+'">'+i+'名</button>';}).join('')+'</div>'
       +'<div class="row2"><div><label>来店時刻</label><select id="adA">'+opts+'</select></div><div><label>いる時間</label><select id="adL"><option value="60">60分</option><option value="90" selected>90分</option><option value="120">120分</option></select></div></div>'
       +'<label>席（タップで選ぶ・いくつでも。点線は同じ時間に別の予約）</label>';
@@ -625,11 +669,13 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     paint();sp.querySelector('#adA').onchange=paint;sp.querySelector('#adL').onchange=paint;
     sp.addEventListener('click',function(ev){var t=ev.target.closest('button');if(ev.target===sp&&Date.now()-sp.dataset.t<600)return;if(ev.target===sp||(t&&t.classList.contains('cx'))){sp.parentNode.removeChild(sp);return;}if(!t)return;
       if(t.classList.contains('np')){n=+t.getAttribute('data-n');paint();return;}
+      if(t.classList.contains('h1b')){sp.classList.add('h1');sp.querySelector('#adL').value='60';var a0=sp.querySelector('#adA');a0.value=String(Math.min(+a0.value,T1-60));[].forEach.call(sp.querySelectorAll('.hqt'),function(x){x.classList.toggle('on',x.getAttribute('data-m')===a0.value);});paint();return;}
+      if(t.classList.contains('hqt')){sp.querySelector('#adA').value=t.getAttribute('data-m');[].forEach.call(sp.querySelectorAll('.hqt'),function(x){x.classList.toggle('on',x===t);});paint();return;}
       if(t.classList.contains('st')){var r=t.getAttribute('data-n'),i=sel.indexOf(r);if(i>=0)sel.splice(i,1);else sel.push(r);paint();return;}
       if(t.classList.contains('ok')){if(!sel.length){alert('席を1つ以上えらんでください');return;}
         var all=[];groups.forEach(function(g){g.rows.forEach(function(r){if(sel.indexOf(r)>=0)all.push(r);});});
         var tt=span();if(!capOk(all,n))return;if(!clashOk(clashes('',all,tt[0],tt[1])))return;
-        var nm=(sp.querySelector('#adN').value||'').replace(/\\s+/g,' ').trim()||'新規',a=addGet(),fr=hm(tt[0])+':00',base=nm,c=2,keys={};
+        var nm=(sp.querySelector('#adN').value||'').replace(/\\s+/g,' ').trim()||(sp.classList.contains('h1')?'1時間枠':'新規'),a=addGet(),fr=hm(tt[0])+':00',base=nm,c=2,keys={};
         uniqBoxes().forEach(function(b){keys[b.getAttribute('data-k')]=1;});while(keys[fr+'|'+nm+'|'+n]){nm=base+c;c++;}
         var id='m'+Date.now().toString(36),before=items();a[id]={from:fr,to:hm(tt[1])+':00',name:nm,n:n,seats:all};var mm=(sp.querySelector('#adM').value||'').trim();if(mm)a[id].memo=mm;lsSet(ADDK,a);
         var mv=lsGet(MKEY,{});mv[fr+'|'+nm+'|'+n]=all.slice().sort();lsSet(MKEY,mv);
@@ -918,13 +964,14 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       h+='<span class="lb fr">いま空き '+emptyNow+'席</span>'+grp('fr','fr','30分以内に空く',fr.map(function(f){return '<span class="fs">'+esc2(f.s)+' '+hm(f.e)+'</span>';}),'席');}
     var nd=ndList(),nvis=0;news.forEach(function(x,i){if(nd.indexOf(nid(x))>=0)return;nvis++;h+='<span class="nw '+x.t+'">'+(x.t==='new'?'新しい予約':'食べログでキャンセル')+'（'+esc2(x.at)+'）：'+esc2(x.s)+'<button class="nx" data-i="'+i+'" aria-label="消す">×</button></span>';});
     if(nvis>1)h+='<button class="nxa">通知をまとめて消す</button>';
-    h+='<span class="rt"><button class="adda">＋新規のお客さん</button><button class="und"'+(UNDO.length?'':' disabled')+'>↩ 1つ戻す</button>'+(today?'<button class="snd">'+(soundOn()?'🔔 音あり':'🔕 音なし')+'</button>':'')+'</span>';
+    var dn=dupList().length;h+='<span class="rt"><button class="dupa'+(dn?' hot':'')+'">🔍 ダブり探し'+(dn?' '+dn+'件':'')+'</button><button class="adda">＋新規のお客さん</button><button class="und"'+(UNDO.length?'':' disabled')+'>↩ 1つ戻す</button>'+(today?'<button class="snd">'+(soundOn()?'🔔 音あり':'🔕 音なし')+'</button>':'')+'</span>';
     bar.innerHTML=h;}
   function onBar(ev){var t=ev.target.closest('button');if(!t)return;
     if(t.classList.contains('ch')){var b=boxesOf(t.getAttribute('data-id'))[0];if(b)openMenu(b);return;}
     if(t.classList.contains('nx')){var a=lsGet(NEWSKEY,[]),x=a[+t.getAttribute('data-i')];if(x){var d=ndList();if(d.indexOf(nid(x))<0)d.push(nid(x));lsSet(NDKEY,d);}tick();shPush();return;}
     if(t.classList.contains('nxa')){var d2=ndList();lsGet(NEWSKEY,[]).forEach(function(x){if(d2.indexOf(nid(x))<0)d2.push(nid(x));});lsSet(NDKEY,d2);tick();shPush();return;}
     if(t.classList.contains('adda')){addOpen();return;}
+    if(t.classList.contains('dupa')){dupOpen();return;}
     if(t.classList.contains('und')){undo();return;}
     if(t.classList.contains('tg')){var g=t.getAttribute('data-g'),O=window.__seiriOpen=window.__seiriOpen||{};O[g]=!O[g];tick();return;}
     if(t.classList.contains('snd')){lsSet(SKEY,soundOn()?0:1);if(soundOn())beep(1);tick();return;}}
