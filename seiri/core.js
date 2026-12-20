@@ -257,7 +257,7 @@ function seiriBuild(norm) {
     curN = Math.max(rows.length, 1);
     let lines = '';
     for (let m = t0; m <= t1; m += 30) lines += `<div class="vl${m % 60 ? ' half' : ''}" style="left:${pc(m)}"></div>`;
-    const stripes = rows.map((r, i) => `<div class="row${i % 2 ? ' odd' : ''}${r === 'C0' ? ' c0' : ''}" style="top:${pr(i)};height:${pr(1)}"><div class="lab">${esc(r)}</div><div class="lab r">${esc(r)}</div></div>`).join('');
+    const stripes = rows.map((r, i) => `<div class="row${i % 2 ? ' odd' : ''}${r === 'C0' ? ' c0' : ''}${/^T1[0-8]$/.test(r) ? ' big' : ''}" style="top:${pr(i)};height:${pr(1)}"><div class="lab">${esc(r)}</div><div class="lab r">${esc(r)}</div></div>`).join('');
     return { head: stripes, lines, rows };
   }
   // 来店時刻が同じで名字も同じ組は黄色にする（受付の取り違え防止）
@@ -381,6 +381,7 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .tk{position:absolute;top:0;transform:translateX(-50%)}
 .row{position:absolute;left:0;right:0;border-bottom:1px solid #e3e3e3}
 .row.odd{background:#fafafa}
+.row.big{background:#e6f0fb}.row.big.odd{background:#dbe8f8}.row.big .lab{background:#d2e3f6}
 .lab{position:absolute;left:0;width:${LW}px;height:100%;display:flex;align-items:center;padding-left:4px;font-size:12px;font-weight:bold;border-right:1px solid #bbb;background:#f2f2f2}
 .lab.r{left:auto;right:0;border-right:0;border-left:1px solid #bbb}
 .arr{position:relative;height:24px;border-top:1px solid #bbb;border-bottom:1px solid #bbb;background:#fff8ea}
