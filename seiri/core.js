@@ -257,18 +257,28 @@ function seiriBuild(norm) {
     curN = Math.max(rows.length, 1);
     let lines = '';
     for (let m = t0; m <= t1; m += 30) lines += `<div class="vl${m % 60 ? ' half' : ''}" style="left:${pc(m)}"></div>`;
-    const stripes = rows.map((r, i) => `<div class="row${i % 2 ? ' odd' : ''}${r === 'C0' ? ' c0' : ''}${/^T1[0-8]$/.test(r) ? ' big' : ''}" style="top:${pr(i)};height:${pr(1)}"><div class="lab">${esc(r)}</div><div class="lab r">${esc(r)}</div></div>`).join('');
+    const stripes = rows.map((r, i) => `<div class="row${i % 2 ? ' odd' : ''}${r === 'C0' ? ' c0' : ''}${zoneOf(r)}" style="top:${pr(i)};height:${pr(1)}"><div class="lab">${esc(r)}</div><div class="lab r">${esc(r)}</div></div>`).join('');
     return { head: stripes, lines, rows };
   }
   // 来店時刻が同じで名字も同じ組は黄色にする（受付の取り違え防止）
   const sameCnt = {}; live.forEach(b => { const k = b.from + '|' + b.name.split(' ')[0]; sameCnt[k] = (sameCnt[k] || 0) + 1; });
   const isSame = b => sameCnt[b.from + '|' + b.name.split(' ')[0]] > 1;
+  // 卓の分け方（12/22 工藤さん）: 食べログ・ヒトサラ・新規枠で行の背景を分ける
+  function zoneOf(r) {
+    const m = /^([CT])(\d+)$/.exec(r);
+    if (/^個室/.test(r)) return ' zh';
+    if (!m) return '';
+    const k = m[1], n = +m[2];
+    if (k === 'C') return n >= 3 && n <= 10 ? ' zt' : n >= 11 && n <= 18 ? ' zh' : (n === 1 || n === 2 || n === 19 || n === 20) ? ' zs' : '';
+    return (n <= 4 || (n >= 10 && n <= 12)) ? ' zt' : ((n >= 5 && n <= 8) || (n >= 13 && n <= 15) || n === 18) ? ' zh' : (n === 9 || n === 16 || n === 17) ? ' zs' : '';
+  }
   function box(b, top, h, cls, sub) {
     const r0 = top / RH, rn = h / RH;
     cls = cls === 'warn' ? 'warn' : (b.n <= 1 ? 'p1' : b.n === 2 ? 'p2' : 'p3');
+    if (b.ht) cls += ' hito';
     if (isSame(b)) cls += ' same';
-    return `<div class="bx ${cls}${rn > 1 ? ' tall' : ''}" data-id="${b.id}" data-cs="${esc(b.cs || '')}" data-k="${esc(b.from + '|' + b.name + '|' + b.n)}" data-q="${esc((b.req || '') + (b.memo ? (b.req ? ' ／' : '') + 'メモ: ' + b.memo : ''))}" data-a="${toM(b.from)}" data-b="${toM(b.to)}" data-t="${esc(b.from + '〜' + b.to)}" data-r="${r0}" data-s="${rn}" data-p="${b.n}" data-fn="${esc((b.dn || b.name).replace(/\s+/g, ' ').trim())}" data-tel="${esc(b.tel || '')}" style="left:calc(${pc(toM(b.from))} + 1px);top:calc(${pr(r0)} + 2px);width:calc(${pc(t0 + toM(b.to) - toM(b.from))} - 3px);height:calc(${pr(rn)} - 4px)">
-      <span class="nm">${esc((b.dn || b.name).split(' ')[0])}</span><span class="pp">${b.n}名</span>${b.cs ? `<span class="cs">指<span class="ck">${esc(/カウンター/.test(b.cs) ? 'カ' : /個室/.test(b.cs) ? '半' : /テーブル/.test(b.cs) ? 'テ' : '')}</span></span>` : ''}${b.req || (b.manual && b.memo) ? '<span class="rq">★</span>' : ''}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
+    return `<div class="bx ${cls}${rn > 1 ? ' tall' : ''}" data-id="${b.id}" data-cs="${esc(b.cs || '')}"${b.ht ? ' data-ht="1"' : ''} data-k="${esc(b.from + '|' + b.name + '|' + b.n)}" data-q="${esc((b.req || '') + (b.memo ? (b.req ? ' ／' : '') + 'メモ: ' + b.memo : ''))}" data-a="${toM(b.from)}" data-b="${toM(b.to)}" data-t="${esc(b.from + '〜' + b.to)}" data-r="${r0}" data-s="${rn}" data-p="${b.n}" data-fn="${esc((b.dn || b.name).replace(/\s+/g, ' ').trim())}" data-tel="${esc(b.tel || '')}" style="left:calc(${pc(toM(b.from))} + 1px);top:calc(${pr(r0)} + 2px);width:calc(${pc(t0 + toM(b.to) - toM(b.from))} - 3px);height:calc(${pr(rn)} - 4px)">
+      ${b.ht ? '<span class="ht">ヒ</span>' : ''}<span class="nm">${esc((b.dn || b.name).split(' ')[0])}</span><span class="pp">${b.n}名</span>${b.cs ? `<span class="cs">指<span class="ck">${esc(/カウンター/.test(b.cs) ? 'カ' : /個室/.test(b.cs) ? '半' : /テーブル/.test(b.cs) ? 'テ' : '')}</span></span>` : ''}${b.req || (b.manual && b.memo) ? '<span class="rq">★</span>' : ''}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>`;
   }
   function arrRow(list) { // 30分ごと・1時間ごとの来店人数と合計（時間の下にそろえる）
     const sum = (f, w) => list.filter(b => toM(b.from) >= f && toM(b.from) < f + w).reduce((a, b) => a + b.n, 0);
@@ -381,7 +391,7 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .tk{position:absolute;top:0;transform:translateX(-50%)}
 .row{position:absolute;left:0;right:0;border-bottom:1px solid #e3e3e3}
 .row.odd{background:#fafafa}
-.row.big{background:#e6f0fb}.row.big.odd{background:#dbe8f8}.row.big .lab{background:#d2e3f6}
+.row.zt{background:#fff3e3}.row.zt.odd{background:#ffeccf}.row.zt .lab{background:#ffd9a6}.row.zh{background:#f4ecff}.row.zh.odd{background:#ece0ff}.row.zh .lab{background:#dcc8fb}.row.zs{background:#eaf6ea}.row.zs.odd{background:#ddf0dd}.row.zs .lab{background:#bfe3bf}
 .lab{position:absolute;left:0;width:${LW}px;height:100%;display:flex;align-items:center;padding-left:4px;font-size:12px;font-weight:bold;border-right:1px solid #bbb;background:#f2f2f2}
 .lab.r{left:auto;right:0;border-right:0;border-left:1px solid #bbb}
 .arr{position:relative;height:24px;border-top:1px solid #bbb;border-bottom:1px solid #bbb;background:#fff8ea}
@@ -432,6 +442,7 @@ h2{font-size:15px;margin:12px 0 4px;border-left:5px solid #f7a823;padding-left:6
 .bx.p1{background:#1f5fbf;border:2px solid #123d80;color:#fff}
 .bx.p2{background:#1e7a3c;border:2px solid #0f4d24;color:#fff}
 .bx.p3{background:#5b3a9e;border:2px solid #3a2368;color:#fff}
+.bx.hito{background:#ead9ff;border:2px solid #7b3fd1;color:#3a1677}.bx.hito .pp,.bx.hito .sub{color:#3a1677}.bx .ht{display:inline-block;background:#7b3fd1;color:#fff;font-weight:bold;font-size:12px;border-radius:3px;padding:0 3px;margin-right:3px;line-height:1.4}
 .bx.warn{background:#c62828;border:2px solid #7f1414;color:#fff}
 .bx.same{background:#ffe100;border:2px solid #b38f00;color:#000}.bx.same .pp,.bx.same .sub{color:#000}.bx.same .rq{color:#c00000}
 .nm{font-weight:bold;font-size:1.1em}
@@ -531,12 +542,12 @@ td.b{font-weight:bold}
 ${noSeat.length ? `<div style="background:#ffe9e9;border:2px solid #d00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#900;line-height:1.6">⚠ 席が決まっていない予約（未配席）${noSeat.length}組：${noSeat.map(b => esc(b.from.slice(0, 5)) + ' ' + esc(b.name.split(' ')[0]) + '様 ' + b.n + '名').join('　／　')}<br><span style="font-weight:normal;font-size:13px">下の表には入っていません。食べログノートで席を入れると表に出ます。</span></div>` : ''}<h1>① カウンター　${mo}月${da}日（${wd}）${arrange ? '' : '<span style="font-size:15px;color:#c45a00">　食べログのまま（並べ直しは当日だけ）</span>'}</h1>
 <div class="meta">${live.length}組 ${people}名　／　${esc(norm.made || '')} 時点の食べログノートから作成${norm.autoNote ? '（' + esc(norm.autoNote) + '）' : ''}　／　${arrange ? 'カウンターは時間そのまま・隣同士に並べ直し済み（食べログ側は書き換えていません）' : 'カウンターも食べログの席のままです'}</div>
 ${ok ? '' : '<div class="ng">※ この日はカウンターがいっぱいで、全員を隣同士に並べきれませんでした。赤い枠は元の席のままです。</div>'}
-<div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指</span>お客さんが席を指定（赤「指カ！」＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
+<div class="legend zl"><b>行の色：</b><span style="background:#ffd9a6"></span>食べログの枠<span style="background:#dcc8fb"></span>ヒトサラの枠<span style="background:#bfe3bf"></span>新規枠（電話・予約なし）<span class="ht" style="width:auto;height:auto;background:#7b3fd1;color:#fff;font-weight:bold;padding:0 3px">ヒ</span>ヒトサラから入った予約</div><div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指</span>お客さんが席を指定（赤「指カ！」＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
 ${chart(cGrid, cHtml, cRows.length, 'pc', arrRow(live.filter(b => seatsNow(b).some(n => cSeatsAll.includes(n)))))}
 <div class="pg"></div>
 <h1>② テーブル・個室　${mo}月${da}日（${wd}）</h1>
 <div class="meta">${arrange ? (toT.size ? 'カウンターの予約から' + toT.size + '組を空いているテーブルへ移しました（T16はあけています）／' : '') + (tMoved ? '2名テーブルの団体は T1〜T4・T5〜T8 の中にまとめ直し済み（' + tMoved + '組）／' : '') + '食べログ側の席は書き換えていません' : '食べログのままの席です'}</div>${tOk ? '' : '<div class="ng">※ 2名テーブルの団体を T1〜T4・T5〜T8 にまとめきれなかったので、食べログの席のままです。</div>'}
-<div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指</span>お客さんが席を指定（赤「指カ！」＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
+<div class="legend zl"><b>行の色：</b><span style="background:#ffd9a6"></span>食べログの枠<span style="background:#dcc8fb"></span>ヒトサラの枠<span style="background:#bfe3bf"></span>新規枠（電話・予約なし）<span class="ht" style="width:auto;height:auto;background:#7b3fd1;color:#fff;font-weight:bold;padding:0 3px">ヒ</span>ヒトサラから入った予約</div><div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指</span>お客さんが席を指定（赤「指カ！」＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
 ${chart(tGrid, tHtml, tSeats.length, 'pt', arrRow(live.filter(b => seatsNow(b).some(n => tSeats.includes(n)))))}
 <div class="pg"></div>
 <h1 class="big1">③ 時間別の来店人数　${mo}月${da}日（${wd}）　${live.length}組 ${people}名</h1>
@@ -788,7 +799,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var sp=document.createElement('div');sp.id='sp';sp.dataset.t=Date.now();
     var e=function(x){return String(x).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});};
     var tt2=String(tt).replace(/(\\d\\d:\\d\\d):\\d\\d/g,'$1');
-    sp.innerHTML='<div class="cd mn"><h3>'+e(nm)+' 様　'+p+'名　'+e(tt2)+(tel?'　<span class="tl">📞 '+e(tel)+'</span>':'')+'</h3><p class="sm">席: '+e(seatsOf(id).join('+'))+(bx.getAttribute('data-cs')?'　<b style="color:'+(bx.classList.contains('csx')?'#d50000':'#333')+'">指定：'+e(bx.getAttribute('data-cs'))+(bx.classList.contains('csx')?'（ちがう席にいます）':'')+'</b>':'　指定なし')+(came?'　<b style="color:#1e7a3c">来店済み</b>':'')+'</p>'+(q?'<p class="sm" style="color:#c45a00">'+e(q)+'</p>':'')
+    sp.innerHTML='<div class="cd mn"><h3>'+e(nm)+' 様　'+p+'名　'+e(tt2)+(tel?'　<span class="tl">📞 '+e(tel)+'</span>':'')+'</h3><p class="sm">席: '+e(seatsOf(id).join('+'))+(bx.getAttribute('data-cs')?'　<b style="color:'+(bx.classList.contains('csx')?'#d50000':'#333')+'">指定：'+e(bx.getAttribute('data-cs'))+(bx.classList.contains('csx')?'（ちがう席にいます）':'')+'</b>':'　指定なし')+(bx.getAttribute('data-ht')?'　<b style="color:#7b3fd1">ヒトサラから</b>':'')+(came?'　<b style="color:#1e7a3c">来店済み</b>':'')+'</p>'+(q?'<p class="sm" style="color:#c45a00">'+e(q)+'</p>':'')
       +(wmGet()[k]?'<p class="sm" style="font-weight:bold">📝 メモ：'+e(wmGet()[k])+'</p>':'')+(vpGet()[k]?'<p class="sm" style="color:#d4006a;font-weight:bold">★ 特別なお客さん：'+e(vpGet()[k])+'</p>':'')+(elGet()[k]?'<p class="sm" style="color:#0d47a1;font-weight:bold">☎ 入電あり：'+e(elGet()[k])+'（キャンセル・消すはできません）</p>':'')+'<div class="mb mg"><button class="arr1 '+(came?'':'ok')+'">'+(came?'来店を<br>取り消す':'ご来店')+'</button><button class="gone1">時間短縮<br>（帰った）</button>'+'<button class="tm1">時間変更</button>'+(tmGet()[k]?'<button class="tm0">予約どおりの<br>時間に戻す</button>':'')+'<button class="seat">席の変更</button><button class="park1">一時保管</button>'+(elGet()[k]?'<button class="el0" style="color:#0d47a1;border-color:#0d47a1">入電ありを<br>外す</button>':'<button class="el1" style="color:#0d47a1;border-color:#0d47a1">☎ 入電あり</button>')+(vpGet()[k]?'<button class="vp0" style="color:#d4006a;border-color:#d4006a">特別を<br>外す</button>':'<button class="vp1" style="color:#fff;background:linear-gradient(135deg,#ff1f7a,#ff8a00);border-color:#ffd700">★ 特別な<br>お客さん</button>')+(manIdOf(k)?'':'<button class="wm1">📝 メモ'+(wmGet()[k]?'を<br>直す':'を<br>書く')+'</button>')+(manIdOf(k)?'<button class="ed1">名前・メモ<br>を直す</button><button class="del1" style="color:#c00000;border-color:#c00000">この枠を<br>消す</button>':'')+'<button class="cx1" style="color:#c00000;border-color:#c00000">'+(cxList().indexOf(k)>=0?'キャンセルを<br>取り消す':'予約<br>キャンセル')+'</button><button class="cx">閉じる</button></div></div>';
     document.body.appendChild(sp);
     sp.addEventListener('click',function(ev){var t=ev.target.closest('button');if(ev.target===sp&&Date.now()-sp.dataset.t<600)return;
