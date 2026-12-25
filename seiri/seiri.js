@@ -269,6 +269,10 @@ function seiriBuild(norm) {
     if (/^個室/.test(r)) return ' zh';
     if (!m) return '';
     const k = m[1], n = +m[2];
+    if (norm.date >= '2027-02-01') { // 2/1から 食べログ1/3・ヒトサラ2/3（12/23 工藤さん）
+      if (k === 'C') return n >= 3 && n <= 8 ? ' zt' : n >= 9 && n <= 18 ? ' zh' : (n === 1 || n === 2 || n === 19 || n === 20) ? ' zs' : '';
+      return (n <= 2 || n === 10 || n === 11) ? ' zt' : ((n >= 3 && n <= 8) || (n >= 12 && n <= 15) || n === 18) ? ' zh' : (n === 9 || n === 16 || n === 17) ? ' zs' : '';
+    }
     if (k === 'C') return n >= 3 && n <= 10 ? ' zt' : n >= 11 && n <= 18 ? ' zh' : (n === 1 || n === 2 || n === 19 || n === 20) ? ' zs' : '';
     return (n <= 4 || (n >= 10 && n <= 12)) ? ' zt' : ((n >= 5 && n <= 8) || (n >= 13 && n <= 15) || n === 18) ? ' zh' : (n === 9 || n === 16 || n === 17) ? ' zs' : '';
   }
@@ -539,7 +543,13 @@ td.b{font-weight:bold}
 @media print{#alerts,.nowl{display:none!important}.bx.soon,.bx.late{animation:none;box-shadow:none}.bigt tr.nowr td,.bigt tr.nextr td{background:none}.bigt tr.nowr td:first-child::after,.bigt tr.nextr td:first-child::after{content:none}}
 </style></head><body>
 <div class="bar">${norm.navJs ? `<button class="sec" onclick="${norm.navJs}(-1)">◀ 前の日</button><button class="sec" onclick="${norm.navJs}(0)">今日</button><button class="sec" onclick="${norm.navJs}(1)">次の日 ▶</button><input type="date" value="${norm.date}" onchange="${norm.navJs}(this.value)" style="font-size:15px;padding:4px">` : ''}<button onclick="window.print()">PDFにする／印刷</button><button id="fixBtn" style="background:#c62828">この席で確定</button><button class="sec" id="unfixBtn" style="display:none">確定をやめて組み直す</button><span id="fixNote" style="font-weight:bold;color:#c62828"></span><button class="sec" id="undoBtn" style="display:none" onclick="${norm.navJs ? norm.navJs + '(\'' + norm.date + '\')' : 'location.reload()'}">動かしたのを元に戻す</button><span class="hint">予約の枠をタップ →「ご来店」で薄くなります／「席の変更」で席の移動・追加・減らす、「時間短縮（帰った）」「時間変更」「予約キャンセル」もここからできます。長押しでつかんで動かすこともできます</span><button id="addBtn" style="background:#ff6d00">＋新規のお客さん</button><span id="upd"></span><button class="sec" id="shBtn">🔗 共有</button><span id="shSt" style="font-weight:bold"></span><button class="sec" onclick="${norm.reloadJs || 'location.reload()'}">${norm.child ? '読み直す' : '食べログノートに戻る'}</button></div>
-${noSeat.length ? `<div style="background:#ffe9e9;border:2px solid #d00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#900;line-height:1.6">⚠ 席が決まっていない予約（未配席）${noSeat.length}組：${noSeat.map(b => esc(b.from.slice(0, 5)) + ' ' + esc(b.name.split(' ')[0]) + '様 ' + b.n + '名').join('　／　')}<br><span style="font-weight:normal;font-size:13px">下の表には入っていません。食べログノートで席を入れると表に出ます。</span></div>` : ''}<h1>① カウンター　${mo}月${da}日（${wd}）${arrange ? '' : '<span style="font-size:15px;color:#c45a00">　食べログのまま（並べ直しは当日だけ）</span>'}</h1>
+${(() => { const H = norm.hito || {}; let h = '';
+  const ko = (H.fail || []).filter(b => b.ko), ot = (H.fail || []).filter(b => !b.ko);
+  if (ko.length) h += `<div style="background:#d00;color:#fff;border-radius:8px;padding:10px 12px;margin:6px 0;font-size:20px;font-weight:bold;line-height:1.5">🚨 個室を選んだヒトサラのお客さんが、個室に入っていません：${ko.map(b => esc(String(b.from).slice(0, 5)) + ' ' + esc(String(b.name).split(' ')[0]) + '様 ' + b.n + '名').join('　／　')}<br><span style="font-size:14px">個室1か個室2をあけて、食べログノートでこの予約を個室に入れてください。</span></div>`;
+  if (ot.length) h += `<div style="background:#ffe9e9;border:2px solid #d00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#900;line-height:1.6">⚠ ヒトサラの予約で、入れるヒトサラ用の卓がなかった組：${ot.map(b => esc(String(b.from).slice(0, 5)) + ' ' + esc(String(b.name).split(' ')[0]) + '様 ' + b.n + '名（' + esc(b.want) + '）').join('　／　')}<br><span style="font-weight:normal;font-size:13px">食べログノートで空いている卓に入れてください。</span></div>`;
+  if ((H.warn || []).length) h += `<div style="background:#fff3e0;border:2px solid #e65100;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#7a3300;line-height:1.6">⚠ ヒトサラ用の卓に、電話・手入力の予約が入っています：${H.warn.map(b => esc(String(b.from).slice(0, 5)) + ' ' + esc(String(b.name).split(' ')[0]) + '様 ' + b.n + '名（' + esc(b.seats.join('+')) + '）').join('　／　')}<br><span style="font-weight:normal;font-size:13px">ヒトサラのお客さんが入れなくなることがあります。できれば新規枠か食べログ用の卓へ移してください。</span></div>`;
+  if ((H.moved || []).length) h += `<div style="background:#ede7f6;border:2px solid #5e35b1;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#311b92;line-height:1.6">ヒトサラの予約${H.moved.length}組を、ヒトサラ用の卓に入れて食べログノートにも書き込みました：${H.moved.map(b => esc(String(b.from).slice(0, 5)) + ' ' + esc(String(b.name).split(' ')[0]) + '様 ' + b.n + '名→' + esc(b.seats.join('+')) + (b.other ? '（' + esc(b.want) + 'が満席のため）' : '')).join('　／　')}</div>`;
+  return h; })()}${noSeat.length ? `<div style="background:#ffe9e9;border:2px solid #d00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#900;line-height:1.6">⚠ 席が決まっていない予約（未配席）${noSeat.length}組：${noSeat.map(b => esc(b.from.slice(0, 5)) + ' ' + esc(b.name.split(' ')[0]) + '様 ' + b.n + '名').join('　／　')}<br><span style="font-weight:normal;font-size:13px">下の表には入っていません。食べログノートで席を入れると表に出ます。</span></div>` : ''}<h1>① カウンター　${mo}月${da}日（${wd}）${arrange ? '' : '<span style="font-size:15px;color:#c45a00">　食べログのまま（並べ直しは当日だけ）</span>'}</h1>
 <div class="meta">${live.length}組 ${people}名　／　${esc(norm.made || '')} 時点の食べログノートから作成${norm.autoNote ? '（' + esc(norm.autoNote) + '）' : ''}　／　${arrange ? 'カウンターは時間そのまま・隣同士に並べ直し済み（食べログ側は書き換えていません）' : 'カウンターも食べログの席のままです'}</div>
 ${ok ? '' : '<div class="ng">※ この日はカウンターがいっぱいで、全員を隣同士に並べきれませんでした。赤い枠は元の席のままです。</div>'}
 <div class="legend zl"><b>行の色：</b><span style="background:#ffd9a6"></span>食べログの枠<span style="background:#dcc8fb"></span>ヒトサラの枠<span style="background:#bfe3bf"></span>新規枠（電話・予約なし）<span class="ht" style="width:auto;height:auto;background:#7b3fd1;color:#fff;font-weight:bold;padding:0 3px">ヒ</span>ヒトサラから入った予約</div><div class="legend"><span style="background:#1f5fbf"></span>1名<span style="background:#1e7a3c"></span>2名<span style="background:#5b3a9e"></span>3名以上<span style="background:none;color:#d4a000">★</span>要望あり<span style="background:none;width:auto;color:#333;font-weight:bold">指</span>お客さんが席を指定（赤「指カ！」＝ちがう席）<span style="background:#ffe100;border:1px solid #b38f00"></span>同じ時刻に同じ名字</div>
@@ -1085,7 +1095,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
 }
 
 (async () => {
-  const Q = `query SeatSelection($date: Date!) { seats { id name displayOrder seatType { name } onlineBookingBlockings(date: $date) { id } } calendarDate(date: $date) { officeHour { dinnerTimeFrom dinnerTimeTo lunchTimeFrom lunchTimeTo } } bookings(visitDate: $date) { edges { node { id bookingStatus timeFrom timeTo numberOfPeople numberOfChildren telephoneNumber lastNameKana firstNameKana lastName firstName seats { name } requestsAndComments memo bookingRoute choiceSeat { seatTypeName } } } } }`;
+  const Q = `query SeatSelection($date: Date!) { seats { id name displayOrder seatType { name } onlineBookingBlockings(date: $date) { id } } calendarDate(date: $date) { officeHour { dinnerTimeFrom dinnerTimeTo lunchTimeFrom lunchTimeTo } } bookings(visitDate: $date) { edges { node { id bookingStatus timeFrom timeTo numberOfPeople numberOfChildren telephoneNumber lastNameKana firstNameKana lastName firstName seats { name } requestsAndComments memo bookingRoute bookingType choiceSeat { seatTypeName } } } } }`;
   if (location.host !== 'owner.tabelog.com') { alert('食べログノート（owner.tabelog.com）を開いてから押してください'); return; }
   const m = location.pathname.match(/(\d{4}-\d{2}-\d{2})/);
   const jst = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -1143,6 +1153,99 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     document.getElementById('smx').onclick = () => box.remove();
     document.getElementById('smc').onclick = () => { navigator.clipboard.writeText(txt).then(() => alert('コピーしました。つむぎに貼りつけて送ってください'), () => alert('コピーできませんでした。画面の文字を長押しで選んでコピーしてください')); };
   };
+  // ヒトサラの予約を、メールの「お席」どおりにヒトサラ用の卓へ入れて、食べログノートに書き込む（2027/2/1〜）
+  // 食べログノートのヒトサラ自動配席は切ってあるので、ヒトサラの予約は未配席で届く（12/26 工藤さん）
+  const HT_FROM = '2027-02-01', HT_STAFF = '159776';
+  const HT = { ko: ['個室1', '個室2'], t4: ['T12', 'T13', 'T14', 'T15', 'T18'], t2: ['T3', 'T4', 'T5', 'T6', 'T7', 'T8'], c: ['C9', 'C10', 'C11', 'C12', 'C13', 'C14', 'C15', 'C16', 'C17', 'C18'] };
+  const HT_ALL = [].concat(HT.ko, HT.t4, HT.t2, HT.c);
+  const gq = async (query, variables) => {
+    const r = await fetch('/graphql', { method: 'POST', credentials: 'include', headers: { 'accept': 'application/graphql-response+json,application/json;q=0.9', 'content-type': 'application/json', 'x-restaurant-id': rid, 'x-from': location.origin }, body: JSON.stringify({ query, variables }) });
+    const j = await r.json(); if (!j.data || j.errors) throw new Error(JSON.stringify(j.errors || j).slice(0, 200)); return j.data;
+  };
+  // 予約ID → メールの「お席」（取り込んだ予約メールの本文から読む。読んだ分は覚えておく）
+  async function hitoSeatTypes(ids) {
+    let st = {}; try { st = JSON.parse(localStorage.getItem('seiri-hito-st') || '{}'); } catch (e) {}
+    if (ids.every(id => st[id])) return st;
+    const last = st._at || '', seen = {}; let newest = last;
+    for (const conf of [false, true]) {
+      for (let p = 0; p < (last ? 10 : 30); p++) {
+        const dd = await gq('query($c:Boolean!,$o:Int){ notifications(isConfirmed:$c,first:100,offset:$o){ edges{ node{ id receivedDateTime bookingId bookingMediaName } } } }', { c: conf, o: p * 100 });
+        const ns = dd.notifications.edges.map(e => e.node);
+        for (const n of ns) {
+          if (n.receivedDateTime > newest) newest = n.receivedDateTime;
+          if (n.bookingMediaName !== 'ヒトサラ' || !n.bookingId || seen[n.bookingId]) continue;
+          seen[n.bookingId] = 1; // 新しい通知（変更）が先に来るので、最初に見たものを使う
+          if (last && n.receivedDateTime <= last && st[n.bookingId]) continue;
+          try {
+            const x = await gq('query($id:ID!){ notification(id:$id){ capturedEmailBody } }', { id: n.id });
+            const body = String(x.notification.capturedEmailBody || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '\n').replace(/&nbsp;/g, ' ');
+            const m = body.match(/お席[ \t　]*[:：][ \t　]*([^\n]+)/);
+            if (m) st[n.bookingId] = m[1].trim();
+          } catch (e) {}
+        }
+        if (ns.length < 100 || (last && ns[ns.length - 1].receivedDateTime <= last)) break;
+      }
+    }
+    st._at = newest;
+    try { localStorage.setItem('seiri-hito-st', JSON.stringify(st)); } catch (e) {}
+    return st;
+  }
+  // d = SeatSelection の答え（seats に id、bookings に id・seats・bookingRoute・bookingType が要る）。動かした分は d の中も書き換える
+  async function hitoPlace(d, day) {
+    const res = { moved: [], fail: [], warn: [] };
+    if (day < HT_FROM) return res;
+    const tm = x => +String(x).slice(0, 2) * 60 + +String(x).slice(3, 5);
+    const live = d.bookings.edges.map(e => e.node).filter(n => !/CANCEL/.test(n.bookingStatus || ''));
+    const nm = n => (n.lastNameKana || n.lastName || '') + ' ' + (n.firstNameKana || n.firstName || '');
+    // 電話・手入力の予約がヒトサラ用の卓に入っていたら知らせる
+    live.forEach(n => { if (n.bookingRoute !== 'OTHER_NET' && n.bookingType === 'MANUAL') { const hit = (n.seats || []).map(s => s.name).filter(x => HT_ALL.includes(x)); if (hit.length) res.warn.push({ from: n.timeFrom, name: nm(n), n: n.numberOfPeople, seats: hit }); } });
+    const todo = live.filter(n => n.bookingRoute === 'OTHER_NET' && !(n.seats || []).length);
+    if (!todo.length) return res;
+    let st = {}; try { st = await hitoSeatTypes(todo.map(n => n.id)); } catch (e) {}
+    const idOf = {}; d.seats.forEach(s => { idOf[s.name] = s.id; });
+    const occ = {}; live.forEach(n => (n.seats || []).forEach(s => { (occ[s.name] = occ[s.name] || []).push([tm(n.timeFrom), tm(n.timeTo)]); }));
+    const free = (s, f, t) => !!idOf[s] && !(occ[s] || []).some(([a, b]) => a < t && f < b);
+    const kindOf = s => /個室/.test(s) ? 'ko' : /カウンター/.test(s) ? 'c' : /4名/.test(s) ? 't4' : /2名/.test(s) ? 't2' : '';
+    const cap = { ko: 99, t4: 5, t2: 2 };
+    function find(kind, p, f, t) {
+      const L = HT[kind];
+      if (kind !== 'c') { if (p > cap[kind]) return null; const s = L.find(x => free(x, f, t)); return s ? [s] : null; }
+      if (p === 1) { // 1名は、相方が埋まっているペアの席を先に使う
+        const half = L.find((x, i) => free(x, f, t) && !free(L[i ^ 1], f, t)); const s = half || L.find(x => free(x, f, t)); return s ? [s] : null;
+      }
+      for (let i = 0; i + p <= L.length; i += 2) { const g = L.slice(i, i + p); if (g.every(x => free(x, f, t))) return g; } // 2席で1組の頭から並べる
+      return null;
+    }
+    const pri = n => { const k = kindOf(st[n.id] || ''); return k === 'ko' ? 0 : k === 't4' ? 1 : 2; };
+    todo.sort((a, b) => pri(a) - pri(b) || tm(a.timeFrom) - tm(b.timeFrom));
+    for (const n of todo) {
+      const want = st[n.id] || '', k = kindOf(want), p = n.numberOfPeople, f = tm(n.timeFrom), t = tm(n.timeTo);
+      const order = k === 'ko' ? ['ko'] : k === 't4' ? ['t4'] : k === 't2' ? ['t2', 't4'] : k === 'c' ? ['c', 't2'] : p >= 3 ? ['t4'] : p === 2 ? ['t2', 'c', 't4'] : ['c', 't2'];
+      let pick = null, used = '';
+      for (const kind of order) { pick = find(kind, p, f, t); if (pick) { used = kind; break; } }
+      const info = { from: n.timeFrom, name: nm(n), n: p, want: want || '（席タイプ不明）', ko: k === 'ko' };
+      if (!pick) { res.fail.push(info); continue; }
+      try {
+        await gq('mutation($input:UpdateBookingTimeAndSeatInput!){ updateBookingTimeAndSeatV2(input:$input){ booking{ id } } }', { input: { id: n.id, visitTime: String(n.timeFrom).slice(0, 5), timeTo: String(n.timeTo).slice(0, 5), seatIds: pick.map(x => idOf[x]), staffId: HT_STAFF } });
+      } catch (e) { info.err = String(e.message || e).slice(0, 80); res.fail.push(info); continue; }
+      pick.forEach(x => { (occ[x] = occ[x] || []).push([f, t]); });
+      n.seats = pick.map(x => ({ id: idOf[x], name: x }));
+      info.seats = pick; info.other = k && used !== order[0]; res.moved.push(info);
+    }
+    return res;
+  }
+  // 先の日（明日〜14日後）のヒトサラ予約も、1時間に1回まとめて卓に入れておく（電話で受ける人が食べログノートで見て避けられるように）
+  async function hitoAhead(from) {
+    let at = 0; try { at = +localStorage.getItem('seiri-hito-ahead') || 0; } catch (e) {}
+    if (Date.now() - at < 60 * 60 * 1000) return;
+    try { localStorage.setItem('seiri-hito-ahead', String(Date.now())); } catch (e) {}
+    const QA = 'query($date: Date!){ seats { id name } bookings(visitDate: $date) { edges { node { id bookingStatus timeFrom timeTo numberOfPeople lastNameKana firstNameKana lastName firstName seats { id name } bookingRoute bookingType } } } }';
+    for (let i = 1; i <= 14; i++) {
+      const t = new Date(from + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + i); const ds = t.toISOString().slice(0, 10);
+      if (ds < HT_FROM) continue;
+      try { const dd = await gq(QA, { date: ds }); await hitoPlace(dd, ds); } catch (e) {}
+    }
+  }
   // iPadでも動くように、別窓は使わず今の画面を整理表に切り替える
   const w = window;
   const ov = document.createElement('div');
@@ -1154,12 +1257,13 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     const j = await r.json();
     if (!j.data) throw new Error(JSON.stringify(j.errors || j).slice(0, 200));
     const d = j.data, oh = d.calendarDate && d.calendarDate.officeHour || {};
+    let hito = { moved: [], fail: [], warn: [] }; try { hito = await hitoPlace(d, date); } catch (e) {}
     const now = new Date(Date.now() + 9 * 3600e3);
     const norm = {
       date, arrange: date === jst, navJs: 'window.__seiriGo', open: oh.lunchTimeFrom || oh.dinnerTimeFrom || '11:00', close: oh.dinnerTimeTo || oh.lunchTimeTo || '21:00',
       made: (now.getUTCMonth() + 1) + '/' + now.getUTCDate() + ' ' + now.getUTCHours() + ':' + String(now.getUTCMinutes()).padStart(2, '0'),
       reloadJs: "clearTimeout(window.__seiriTimer);location.href='/tn/time-schedule/" + date + "?r='+Date.now()",
-      autoNote: '5分ごとに自動で更新',
+      autoNote: '5分ごとに自動で更新', hito,
       seats: d.seats.slice().sort((x, y) => x.displayOrder - y.displayOrder).map(s => ({ name: s.name, type: s.seatType.name, blocked: (s.onlineBookingBlockings || []).length > 0 })),
       bookings: d.bookings.edges.map(e => e.node).map(n => ({ from: n.timeFrom, to: n.timeTo, name: (n.lastNameKana || n.lastName || '') + ' ' + (n.firstNameKana || n.firstName || ''), n: n.numberOfPeople, kids: n.numberOfChildren || 0, tel: n.telephoneNumber || '', seats: (n.seats || []).map(s => s.name), status: n.bookingStatus, req: n.requestsAndComments, memo: n.memo, cs: (n.choiceSeat && n.choiceSeat.seatTypeName) || '', ht: n.bookingRoute === 'OTHER_NET' ? 1 : 0 }))
     };
@@ -1178,6 +1282,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     w.document.open(); w.document.write(html); w.document.close();
     if (auto) window.scrollTo(sx, sy);
     window.__seiriPushSnap();
+    if (date === jst) hitoAhead(date);
     // 開いている間は5分ごとに読み直す
     window.__seiriTimer = setTimeout(() => { window.__seiriAuto = true; window.__seiriGo(date); }, 5 * 60 * 1000);
   } catch (e) { if (auto) { window.__seiriTimer = setTimeout(() => { window.__seiriAuto = true; window.__seiriGo(date); }, 60 * 1000); return; } ov.style.color = '#c00'; ov.innerHTML = '<p style="font:16px sans-serif;padding:20px;color:#c00">読み込めませんでした。食べログノートにログインしているか確かめてください。<br><small>' + String(e.message || e).replace(/</g, '&lt;') + '</small><br><button onclick="this.parentNode.parentNode.remove()">閉じる</button></p>'; }
