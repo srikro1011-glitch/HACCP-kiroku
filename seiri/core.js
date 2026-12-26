@@ -17,6 +17,36 @@ function seiriBuild(norm) {
 
   const arrange = norm.arrange !== false; // 当日だけ並べ直す。ほかの日は食べログのまま
   const C2T = 'none'; // カウンターの予約はカウンターで組む（11/24 工藤さん）。'want'ならテーブル希望だけテーブルへ
+  // ---- 大人数（5〜8名）のテーブル予約の行き先（12/27 工藤さん）----
+  // 窓側は T5・T6・T7・T18 が並ぶ。T18を起点に、T7をつけて6名、T6もつけて8名。5名はT18に椅子1つ（T7があいていればT7+T18）
+  // T18にいる小さい組は先によける先を決めておく（bigEv）。T6・T7にいる2名卓の組は、下の2名卓の並べ直しでよける
+  const bigPlan = new Map(), bigEv = new Map(), bigEvOf = new Map();
+  (function () {
+    if (!arrange || !['T6', 'T7', 'T18'].every(n => norm.seats.some(s => s.name === n))) return;
+    const cN = new Set(norm.seats.filter(isCounter).map(s => s.name));
+    const P2 = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9'];
+    const has = nm => norm.seats.some(x => x.name === nm && (!x.blocked || nm === 'T18'));
+    const sim = o => bigEv.get(o) || bigPlan.get(o) || o.seats;
+    const ovl = (o, x, y) => toM(o.from) < y && x < toM(o.to);
+    live.filter(b => b.n >= 5 && b.n <= 8 && !b.seats.some(n => cN.has(n)))
+      .sort((x, y) => y.n - x.n || toM(x.from) - toM(y.from)).forEach(b => {
+        const t = b.n >= 6 ? (b.n >= 7 ? ['T6', 'T7', 'T18'] : ['T7', 'T18']) : ['T7', 'T18']; // 5名もまずT7+T18で（入らなければあとでT18だけに）
+        const a = toM(b.from), e = toM(b.to);
+        const inT = live.filter(o => o !== b && ovl(o, a, e) && sim(o).some(n => t.includes(n)));
+        if (inT.some(o => bigPlan.has(o) || bigEv.has(o))) return; // ほかの大人数とかぶる時間はそのまま
+        if (b.n === 5 && inT.some(o => sim(o).includes('T18'))) return; // 5名は T18 があいているときだけ
+        const ev = new Map();
+        for (const o of inT.filter(o => !sim(o).every(n => P2.includes(n)))) {
+          if (sim(o).length !== 1 || o.n > 4) return;
+          const pool = (o.n <= 2 ? ['T1', 'T2', 'T3', 'T4', 'T5', 'T9'] : []).concat(o.n <= 3 ? ['T8'] : [], ['T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17']).filter(n => has(n) && !t.includes(n));
+          const x = toM(o.from), y = toM(o.to);
+          const nt = pool.find(n => !live.some(q => q !== o && q !== b && ovl(q, x, y) && sim(q).includes(n)) && !Array.from(ev.entries()).some(([q, ts]) => ovl(q, x, y) && ts.includes(n)));
+          if (!nt) return;
+          ev.set(o, [nt]);
+        }
+        ev.forEach((v, o) => bigEv.set(o, v)); bigPlan.set(b, t); bigEvOf.set(b, Array.from(ev.keys()));
+      });
+  })();
   // ---- 2名テーブル（T1〜T9）の団体を T1〜T4 / T5〜T8 の中にまとめる（当日だけ）----
   // T1〜T8は2名掛けが並び、4と5の間に柱。T9は離れているので団体には使わない。
   const tNow = new Map(); let tMoved = 0, tOk = true;
@@ -24,55 +54,67 @@ function seiriBuild(norm) {
     const POOL = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9'].filter(n => norm.seats.some(s => s.name === n));
     if (!arrange || POOL.length < 9) return;
     const BLOCKS = [[0, 1, 2, 3], [4, 5, 6]]; // T1〜T4・T5〜T7（12/19からT8は離れた3名席）
-    const inPool = b => b.seats.length && b.seats.every(n => POOL.includes(n)) && !(b.seats.length === 1 && b.seats[0] === 'T8' && b.n <= 3);
-    const fixed = live.filter(b => !inPool(b) && b.seats.some(n => POOL.includes(n)))
-      .map(b => ({ s: toM(b.from), e: toM(b.to), idx: b.seats.map(n => POOL.indexOf(n)).filter(i => i >= 0) }));
-    const tb = live.filter(inPool).map(b => ({ b, s: toM(b.from), e: toM(b.to), k: Math.max(b.seats.length, Math.ceil(b.n / 2)), orig: b.seats.map(n => POOL.indexOf(n)) }))
-      .sort((a, c) => c.k - a.k || a.s - c.s);
-    const pl = [];
-    const busy = (i, x) => fixed.some(f => f.s < x.e && x.s < f.e && f.idx.includes(i)) || pl.some(p => p.x.s < x.e && x.s < p.x.e && p.at.includes(i));
-    function cand(x) {
-      const out = [];
-      if (x.k === 1) for (let i = 0; i < 9; i++) out.push([i]);
-      else BLOCKS.forEach(bl => { for (let st = 0; st + x.k <= bl.length; st++) out.push(bl.slice(st, st + x.k)); });
-      return out.filter(a => a.every(i => !busy(i, x)))
-        .map(a => ({ a, keep: a.filter(i => x.orig.includes(i)).length, far: x.k === 1 && a[0] === 8 ? 1 : 0,
-          bump: x.k > 1 ? tb.filter(y => y !== x && !pl.some(p => p.x === y) && y.s < x.e && x.s < y.e && y.orig.some(i => a.includes(i))).length : 0 }))
-        .sort((p, q) => p.bump - q.bump || q.keep - p.keep || p.far - q.far || p.a[0] - q.a[0]);
+    function attempt() {
+      tNow.clear(); tMoved = 0;
+      const inPool = b => !bigPlan.has(b) && !bigEv.has(b) && b.seats.length && b.seats.every(n => POOL.includes(n)) && !(b.seats.length === 1 && b.seats[0] === 'T8' && b.n <= 3);
+      const fixed = live.filter(b => !inPool(b) && (bigPlan.get(b) || bigEv.get(b) || b.seats).some(n => POOL.includes(n)))
+        .map(b => ({ s: toM(b.from), e: toM(b.to), idx: (bigPlan.get(b) || bigEv.get(b) || b.seats).map(n => POOL.indexOf(n)).filter(i => i >= 0) }));
+      const tb = live.filter(inPool).map(b => ({ b, s: toM(b.from), e: toM(b.to), k: Math.max(b.seats.length, Math.ceil(b.n / 2)), orig: b.seats.map(n => POOL.indexOf(n)) }))
+        .sort((a, c) => c.k - a.k || a.s - c.s);
+      const pl = [];
+      const busy = (i, x) => fixed.some(f => f.s < x.e && x.s < f.e && f.idx.includes(i)) || pl.some(p => p.x.s < x.e && x.s < p.x.e && p.at.includes(i));
+      function cand(x) {
+        const out = [];
+        if (x.k === 1) for (let i = 0; i < 9; i++) out.push([i]);
+        else BLOCKS.forEach(bl => { for (let st = 0; st + x.k <= bl.length; st++) out.push(bl.slice(st, st + x.k)); });
+        return out.filter(a => a.every(i => !busy(i, x)))
+          .map(a => ({ a, keep: a.filter(i => x.orig.includes(i)).length, far: x.k === 1 && a[0] === 8 ? 1 : 0,
+            bump: x.k > 1 ? tb.filter(y => y !== x && !pl.some(p => p.x === y) && y.s < x.e && x.s < y.e && y.orig.some(i => a.includes(i))).length : 0 }))
+          .sort((p, q) => p.bump - q.bump || q.keep - p.keep || p.far - q.far || p.a[0] - q.a[0]);
+      }
+      let steps = 0;
+      function dfs(i) {
+        if (i === tb.length) return true;
+        if (++steps > 20000) return false;
+        for (const c of cand(tb[i])) { pl.push({ x: tb[i], at: c.a }); if (dfs(i + 1)) return true; pl.pop(); }
+        return false;
+      }
+      if (tb.length > 0 && !tb.some(x => x.k > 4) && dfs(0)) {
+        pl.forEach(p => { const ns = p.at.slice().sort((a, c) => a - c).map(i => POOL[i]); if (ns.join() !== p.x.b.seats.join()) { tNow.set(p.x.b, ns); tMoved++; } });
+        return true;
+      }
+      // 大人数のためにT6・T7をあけている時は、入りきらなければやり直す
+      return !tb.some(x => x.k > 1) && !Array.from(bigPlan.values()).some(t => t.some(n => POOL.includes(n)));
     }
-    let steps = 0;
-    function dfs(i) {
-      if (i === tb.length) return true;
-      if (++steps > 20000) return false;
-      for (const c of cand(tb[i])) { pl.push({ x: tb[i], at: c.a }); if (dfs(i + 1)) return true; pl.pop(); }
-      return false;
+    // 大人数を1組ずつ足して、2名卓が入りきるか確かめる（入らない組は元の席のまま。5名はT18だけで試す）
+    const plans = Array.from(bigPlan.entries()), evAll = new Map(bigEv);
+    const setEv = (b, on) => (bigEvOf.get(b) || []).forEach(x => { if (on) bigEv.set(x, evAll.get(x)); else bigEv.delete(x); });
+    bigPlan.clear(); bigEv.clear();
+    const base = attempt();
+    for (const [b, t] of plans) {
+      const opts = (b.n === 5 ? [t, ['T18']] : [t]).filter(o => base || !o.some(n => POOL.includes(n)));
+      let done = false;
+      for (const o of opts) { bigPlan.set(b, o); setEv(b, true); if (!base || attempt()) { done = true; break; } }
+      if (!done) { bigPlan.delete(b); setEv(b, false); }
     }
-    if (tb.length > 0 && !tb.some(x => x.k > 4) && dfs(0)) {
-      pl.forEach(p => { const ns = p.at.slice().sort((a, c) => a - c).map(i => POOL[i]); if (ns.join() !== p.x.b.seats.join()) { tNow.set(p.x.b, ns); tMoved++; } });
-    } else if (tb.some(x => x.k > 1)) tOk = false;
+    if (base) attempt(); else { tNow.clear(); tMoved = 0; tOk = false; }
   })();
 
-  // ---- 6名のテーブル予約は T7＋T18（つなげると6名席・12/19 工藤さん）----
+  // ---- 大人数のテーブル予約を行き先（T18 / T7+T18 / T6+T7+T18）へ（12/19・12/27 工藤さん）----
   (function () {
-    if (!arrange || !['T7', 'T18'].every(n => norm.seats.some(s => s.name === n && !s.blocked))) return;
-    const cN = new Set(norm.seats.filter(isCounter).map(s => s.name));
-    live.filter(b => b.n === 6 && b.seats.length && !b.seats.some(n => cN.has(n))).sort((x, y) => toM(x.from) - toM(y.from)).forEach(b => {
-      const cur = tNow.get(b) || b.seats; if (cur.slice().sort().join() === 'T18,T7') return;
+    if (!arrange) return;
+    const seatOf = o => tNow.get(o) || o.seats;
+    const ov = (o, x, y) => toM(o.from) < y && x < toM(o.to);
+    bigPlan.forEach((tgt, b) => {
       const a = toM(b.from), e = toM(b.to);
-      const seatOf = o => tNow.get(o) || o.seats;
-      const ov = (o, x, y) => toM(o.from) < y && x < toM(o.to);
-      const blockers = live.filter(o => o !== b && ov(o, a, e) && seatOf(o).some(n => n === 'T7' || n === 'T18'));
-      // T7・T18にいる小さい組は、同じくらいの空いている卓へよける（だめなら6名はそのまま）
-      const moveTo = new Map();
-      const freeAt = (t, o) => !live.some(x => x !== o && x !== b && ov(x, toM(o.from), toM(o.to)) && (moveTo.get(x) || seatOf(x)).includes(t))
-        && !Array.from(moveTo.entries()).some(([x, ts]) => x !== o && ov(x, toM(o.from), toM(o.to)) && ts.includes(t));
-      const okAll = blockers.every(o => {
-        if (seatOf(o).length !== 1 || o.n > 4) return false;
-        const pool = (o.n <= 2 ? ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T9'] : []).concat(o.n <= 3 ? ['T8'] : [], ['T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17'])
-          .filter(t => norm.seats.some(x => x.name === t && !x.blocked));
-        const t = pool.find(t => freeAt(t, o)); if (!t) return false; moveTo.set(o, [t]); return true;
-      });
-      if (okAll) { moveTo.forEach((ts, o) => tNow.set(o, ts)); tNow.set(b, ['T7', 'T18']); }
+      if (seatOf(b).slice().sort().join() === tgt.slice().sort().join()) return;
+      // 並べ直しでよけきれなかった組が残っていたら動かさない
+      if (live.some(o => o !== b && !bigEv.has(o) && ov(o, a, e) && seatOf(o).some(n => tgt.includes(n)))) return;
+      bigEv.forEach((ts, o) => { if (ov(o, a, e) && seatOf(o).some(n => tgt.includes(n))) tNow.set(o, ts); });
+      let fin = tgt;
+      // 5名で、その時間T7もあいていれば T7+T18 の6名席にして使う
+      if (b.n === 5 && !live.some(o => o !== b && ov(o, a, e) && seatOf(o).includes('T7'))) fin = ['T7', 'T18'];
+      tNow.set(b, fin);
     });
   })();
 
@@ -763,6 +805,8 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       if(!want&&!isC&&allT2&&(cur0.length>1||n>2)){var L=Math.max(cur0.length,Math.ceil(n/2));BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L<=bl.length;st++){var c=bl.slice(st,st+L);if(c.every(ok))want=c;}});}
       if(!want&&n<=4&&(!isC||(C2T==='want'&&/テーブル/.test(q)))){var pool=n<=2?T2.concat(T4):n===3?T4.concat(['T8']):T4;for(var i=0;i<pool.length;i++)if(ok(pool[i])){want=[pool[i]];break;}
         if(!want&&n>2){var L2=Math.ceil(n/2);BLOCKS.forEach(function(bl){for(var st=0;!want&&st+L2<=bl.length;st++){var c=bl.slice(st,st+L2);if(c.every(ok))want=c;}});}}
+      if(!want&&!isC&&n>=7&&n<=8&&ok('T6')&&ok('T7')&&ok('T18'))want=['T6','T7','T18'];
+      if(!want&&!isC&&n===5&&ok('T18'))want=ok('T7')?['T7','T18']:['T18'];
       if(!want&&!isC&&n===5){var P5=['T16','T17'];for(var i5=0;i5<P5.length;i5++)if(ok(P5[i5])){want=[P5[i5]];break;}}
       if(!want&&!isC&&n===6&&ok('T7')&&ok('T18'))want=['T7','T18'];
       if(!want&&!isC&&n>=6&&n<=8){var P6=['T10','T11','T12','T13','T14','T15','T16','T17','T18'].filter(ok);if(P6.length>=2){for(var i6=0;!want&&i6+1<P6.length;i6++){if(+P6[i6+1].slice(1)===+P6[i6].slice(1)+1)want=[P6[i6],P6[i6+1]];}if(!want)want=[P6[0],P6[1]];}}
