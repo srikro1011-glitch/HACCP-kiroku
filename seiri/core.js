@@ -1,6 +1,183 @@
 // カウンター整理表（食べログノート用）: データ → 見やすい表のHTML
 // norm = {date, open:"11:00", close:"20:30", made:"8:40",
 //         seats:[{name,type,blocked}], bookings:[{from,to,name,n,seats:[...],status,req,memo}]}
+// ===== 最適な配席（12/27 工藤さん「誰でもボタン一つで最適解の配席」）=====
+// list: [{k, a, e, n, seats, cs, q, fix}]（a・e は分）  names: 表にある席の名前
+// 返り値: {seats:{k:[席]}, left:[入らなかった k], toC:[テーブル→カウンターにした k], moved:数}
+function seiriOpt(list, names, opt) {
+  opt = opt || {};
+  var seed = 12345, rnd = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }; // 同じ予約なら、どのタブレットでも同じ並びになるように
+  var has = {}; names.forEach(function (s) { has[s] = 1; });
+  var C = []; for (var i = 1; i <= 20; i++) if (has['C' + i]) C.push('C' + i);
+  var hv = function (a) { return a.every(function (s) { return has[s]; }); };
+  var isC = function (s) { return /^C([1-9]|1\d|20)$/.test(s); };
+  var T2 = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T9'], T4 = ['T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17'];
+  var B2 = [['T1', 'T2', 'T3', 'T4'], ['T5', 'T6', 'T7']];
+  function runs(k) { var o = []; B2.forEach(function (bl) { for (var s = 0; s + k <= bl.length; s++) o.push(bl.slice(s, s + k)); }); return o; }
+  function tCands(b) { // テーブルの置き方 [席, 点]（点が小さいほど良い）
+    var n = b.n, o = [];
+    var add = function (s, c) { if (hv(s)) o.push({ s: s, c: c }); };
+    if (n <= 2) { T2.forEach(function (t) { add([t], t === 'T9' ? 0.5 : 0); }); add(['T8'], 1); T4.forEach(function (t) { add([t], n === 1 ? 4 : 3); }); add(['T18'], n === 1 ? 4.5 : 3.5); }
+    else if (n === 3) { add(['T8'], 0); T4.forEach(function (t) { add([t], 1); }); add(['T18'], 1.5); runs(2).forEach(function (r) { add(r, 3); }); }
+    else if (n === 4) { T4.forEach(function (t) { add([t], 0); }); add(['T18'], 0.5); runs(2).forEach(function (r) { add(r, 2); }); }
+    else if (n === 5) { add(['T7', 'T18'], 0); add(['T18'], 1); add(['T16'], 1.5); add(['T17'], 1.5); T4.slice(0, 6).forEach(function (t) { add([t], 2.5); }); runs(3).forEach(function (r) { add(r, 3); }); }
+    else if (n === 6) { add(['T7', 'T18'], 0); runs(3).forEach(function (r) { add(r, 2); }); add(['T6', 'T7', 'T18'], 2.5); }
+    else if (n <= 8) { add(['T6', 'T7', 'T18'], 0); add(['T1', 'T2', 'T3', 'T4'], 2); add(['T5', 'T6', 'T7', 'T18'], 3); }
+    else if (n <= 10) add(['T5', 'T6', 'T7', 'T18'], 0);
+    return o;
+  }
+  function cCands(n, base) { // カウンター: 2名以上はペアの頭から（奇数人数はペアの終わりにそろえるのも可）
+    var o = [];
+    if (n > C.length) return o;
+    for (var s = 0; s + n <= C.length; s++) {
+      var c = n === 1 ? 0 : (s % 2 === 0 ? 0 : (n >= 3 && (s + n) % 2 === 0 ? 1.5 : 6));
+      o.push({ s: C.slice(s, s + n), c: c + base });
+    }
+    return o;
+  }
+  // 予約ごとの置き場所の候補
+  var day0 = Math.min.apply(null, list.map(function (b) { return b.a; }).concat([660]));
+  function mk(x) { // 置き場所の候補をつくる
+    var b = x.b, cur = x.cur, onC = cur.length && cur.every(isC), wantT = /テーブル|個室/.test(b.cs || '') || /テーブル/.test(b.q || '');
+    x.fix = false; x.toC = [];
+    x.c = onC ? cCands(b.n, 0) : tCands(b);
+    x.sp = onC && b.n >= 2 && b.n <= C.length; // 満席でつながった席がない時だけ、近くの席に分けて座る
+    var ck = cur.slice().sort().join();
+    if (!x.c.some(function (o) { return o.s.slice().sort().join() === ck; })) x.c.push({ s: cur, c: 15 });
+    if (!onC && b.n <= 2 && !wantT) x.toC = cCands(b.n, 40).map(function (o) { o.toC = 1; return o; });
+  }
+  var items = list.map(function (b) {
+    var cur = b.seats.slice(), x = { b: b, k: b.k, a: b.a, e: b.e, n: b.n, cur: cur, toC: [] };
+    var onC = cur.length && cur.every(isC);
+    x.hard = !cur.length || cur.some(function (s) { return /個室|^C0$/.test(s); }) || (!onC && cur.some(isC));
+    if (b.fix || x.hard) { x.fix = true; x.c = [{ s: cur, c: 0 }]; return x; }
+    mk(x); return x;
+  });
+  // 動かさない組どうしが同じ席で重なっていたら、まだ来店していない方は動かしてよいことにする
+  items.forEach(function (x) {
+    if (!x.fix || x.hard || !x.b.soft) return;
+    var hit = items.some(function (y) { return y !== x && y.fix && y.a < x.e && x.a < y.e && y.cur.some(function (n) { return x.cur.indexOf(n) >= 0; }) && (!y.b.soft || y.hard || items.indexOf(y) < items.indexOf(x)); });
+    if (hit) mk(x);
+  });
+  var fixed = items.filter(function (x) { return x.fix; });
+  var big = function (x) { return x.n >= 5 && !x.cur.every(isC) ? 1 : 0; }; // 大人数のテーブル（T18起点）を先に決める
+  var byT = function (p, q) { return p.a - q.a || q.n - p.n || p.cur.join().localeCompare(q.cur.join()); };
+  var movT = items.filter(function (x) { return !x.fix; }).sort(byT);
+  var movB = movT.slice().sort(function (p, q) { return big(q) - big(p) || byT(p, q); });
+  var mate = function (s) { var m = /^C(\d+)$/.exec(s); if (!m) return null; var i = +m[1]; return 'C' + (i % 2 ? i + 1 : i - 1); };
+  // 席ごとの使っている時間 occ[席] = [{a,e,n,len}]
+  function solve(allowC, noise, limit, useSp, plain, ord) {
+    var mov = ord || movT, occ = {}, pick = {}, steps = 0, total = 0;
+    var put = function (s, it) { s.forEach(function (n) { (occ[n] = occ[n] || []).push({ a: it.a, e: it.e, n: it.n, len: s.length, k: it.k }); }); };
+    var take = function (s, it) { s.forEach(function (n) { var o = occ[n]; for (var j = o.length - 1; j >= 0; j--) if (o[j].k === it.k) { o.splice(j, 1); break; } }); };
+    var free = function (s, it) { return s.every(function (n) { return !(occ[n] || []).some(function (o) { return o.a < it.e && it.a < o.e; }); }); };
+    fixed.forEach(function (x) { put(x.cur, x); });
+    function cost(o, it) {
+      if (plain === 2) return o.c + (noise ? rnd() * noise : 0);
+      var c = o.c, g = 0;
+      o.s.forEach(function (n) { var le = day0; (occ[n] || []).forEach(function (p) { if (p.e <= it.a && p.e > le) le = p.e; }); g += Math.min(it.a - le, 180) / 90; });
+      if (!plain) c += g / o.s.length;
+      o.s.forEach(function (n) { // ペアの片方だけ使うとき、となりに別の組がいれば相席
+        var m = mate(n); if (!m || o.s.indexOf(m) >= 0) return;
+        (occ[m] || []).forEach(function (p) { if (p.a < it.e && it.a < p.e) c += (p.len === 1 && o.s.length === 1) ? 3 : 1; });
+      });
+      o.s.forEach(function (n) { if (it.cur.indexOf(n) >= 0) c -= 0.15; });
+      if (noise) c += rnd() * noise;
+      return c;
+    }
+    function opts(it) {
+      var all = it.c.concat(allowC && (allowC === true || allowC[it.k]) ? it.toC : []);
+      var l = all.filter(function (o) { return free(o.s, it); });
+      if (useSp && it.sp && !l.some(function (o) { return !o.toC && o.c < 15; })) { var w = split(it, free); if (w) l.push(w); }
+      return l.map(function (o) { return { o: o, v: cost(o, it) }; }).sort(function (p, q) { return p.v - q.v; });
+    }
+    var stack = [];
+    var i = 0;
+    while (i < mov.length) {
+      if (++steps > limit) return null;
+      if (stack.length === i) { stack.push({ l: opts(mov[i]), j: 0 }); }
+      var f = stack[i];
+      if (f.cur) { take(f.cur.o.s, mov[i]); total -= f.cur.v; f.cur = null; }
+      if (f.j >= f.l.length) { stack.pop(); i--; if (i < 0) return null; continue; }
+      f.cur = f.l[f.j++]; put(f.cur.o.s, mov[i]); total += f.cur.v; pick[mov[i].k] = f.cur.o; i++;
+    }
+    return { pick: pick, cost: total };
+  }
+  function split(it, free) { // 空いている席がいちばん近くに集まっている所（はばが一番せまい所）
+    var fr = C.filter(function (n) { return free([n], it); }), bw = null;
+    for (var j = 0; j + it.n <= fr.length; j++) { var g = fr.slice(j, j + it.n), w = C.indexOf(g[g.length - 1]) - C.indexOf(g[0]); if (!bw || w < bw.w) bw = { s: g, w: w }; }
+    return bw ? { s: bw.s, c: 25 + bw.w, sp: 1 } : null;
+  }
+  function greedy(list2, allowC) { // 入らない組があっても、入る組は全部入れる
+    var occ = {}, pick = {}, left = [];
+    var free = function (s, it) { return s.every(function (n) { return !(occ[n] || []).some(function (o) { return o.a < it.e && it.a < o.e; }); }); };
+    fixed.forEach(function (x) { x.cur.forEach(function (n) { (occ[n] = occ[n] || []).push(x); }); });
+    list2.forEach(function (it) {
+      var all = it.c.concat(allowC ? it.toC : []).filter(function (o) { return free(o.s, it); }).sort(function (p, q) { return p.c - q.c; });
+      if (!all.length && it.sp) { var w = split(it, free); if (w) all = [w]; }
+      if (!all.length) { left.push(it); return; }
+      pick[it.k] = all[0]; all[0].s.forEach(function (n) { (occ[n] = occ[n] || []).push(it); });
+    });
+    return { pick: pick, left: left };
+  }
+  // カウンターとテーブルは別々に解く（席がかぶらないので、片方の行き詰まりがもう片方をじゃましない）
+  // それぞれ、まっすぐ3回＋ゆらぎを入れて何回もやり直し、全員入った中で点数が一番いい並びを使う
+  var T0 = Date.now(), res = { seats: {}, left: [], toC: [], moved: 0, how: [] };
+  function run(vars, tries) {
+    for (var vi = 0; vi < vars.length; vi++) {
+      var v = vars[vi], best = null;
+      for (var r = 0; r < (tries || 150) && Date.now() - T0 < 6000 && !best; r++) best = solve(v[0], r > 2 ? 1.5 : 0, r > 2 ? 4000 : 60000, v[1], r % 3, v[2]);
+      if (!best) continue;
+      var bs = score(best.pick, v[2]);
+      for (var r2 = 0; r2 < (opt.tries || 45) && Date.now() - T0 < 8000; r2++) {
+        var s2 = solve(v[0], 1.5, 3000, v[1], r2 % 3, v[2]);
+        if (s2) { var c2 = score(s2.pick, v[2]); if (c2 < bs) { best = s2; bs = c2; } }
+      }
+      res.how.push(vi);
+      return best.pick;
+    }
+    return null;
+  }
+  var onCi = function (x) { return x.cur.every(isC); };
+  var tabT = movT.filter(function (x) { return !onCi(x); }), tabB = movB.filter(function (x) { return !onCi(x); });
+  var forced = [], tp = null, nf = function (x) { return forced.indexOf(x.k) < 0; }, tT = tabT;
+  for (var it2 = 0; it2 < 8 && !tp; it2++) { // テーブルが満席: 入らなかった2名以下の組だけカウンターへ（少しずつ）
+    tT = tabT.filter(nf);
+    tp = tT.length ? run([[false, false, tabB.filter(nf)], [false, false, tT]], it2 ? 40 : 150) : {};
+    if (!tp) { // 入らなかった組の代わりに、同じ時間の「指定なし・2名以下」の組をカウンターへ（時間が一番近い組から）
+      var add = 0;
+      greedy(tT, false).left.forEach(function (l) {
+        var c = tT.filter(function (x) { return x.toC.length && nf(x) && x.a < l.e && l.a < x.e; }).sort(function (p, q) { return Math.abs(p.a - l.a) - Math.abs(q.a - l.a) || q.a - p.a; })[0];
+        if (c) { forced.push(c.k); add++; }
+      });
+      if (!add) break;
+    }
+  }
+  if (!tp) { var gt = greedy(tT, false); tp = gt.pick; gt.left.forEach(function (x) { res.left.push(x.k); tp[x.k] = { s: x.cur }; }); }
+  var cnt = movT.filter(onCi).concat(movT.filter(function (x) { return forced.indexOf(x.k) >= 0; }).map(function (x) { return Object.assign({}, x, { c: [] }); }))
+    .sort(byT);
+  var okC = {}; forced.forEach(function (k) { okC[k] = 1; });
+  var cp = cnt.length ? run([[okC, false, cnt], [okC, true, cnt]]) : {};
+  if (!cp) { var gc = greedy(cnt, true); cp = gc.pick; gc.left.forEach(function (x) { res.left.push(x.k); cp[x.k] = { s: x.cur }; }); }
+  movT.forEach(function (it) { var o = cp[it.k] || tp[it.k]; res.seats[it.k] = o.s.slice(); if (o.toC) res.toC.push(it.k); });
+  res.ms = Date.now() - T0;
+  fixed.forEach(function (x) { res.seats[x.k] = x.cur.slice(); });
+  items.forEach(function (x) { if (res.seats[x.k].slice().sort().join() !== x.cur.slice().sort().join()) res.moved++; });
+  function score(pick, list2) { // 置いた結果の点数（同じ物差しで比べる）
+    var occ = {}, tot = 0;
+    fixed.forEach(function (x) { x.cur.forEach(function (n) { (occ[n] = occ[n] || []).push({ a: x.a, e: x.e, len: x.cur.length }); }); });
+    list2.slice().sort(byT).forEach(function (it) {
+      var o = pick[it.k], c = o.c, g = 0;
+      o.s.forEach(function (n) { var le = day0; (occ[n] || []).forEach(function (p) { if (p.e <= it.a && p.e > le) le = p.e; }); g += Math.min(it.a - le, 180) / 90; });
+      c += g / o.s.length;
+      o.s.forEach(function (n) { var m = mate(n); if (!m || o.s.indexOf(m) >= 0) return; (occ[m] || []).forEach(function (p) { if (p.a < it.e && it.a < p.e) c += (p.len === 1 && o.s.length === 1) ? 3 : 1; }); });
+      o.s.forEach(function (n) { if (it.cur.indexOf(n) >= 0) c -= 0.15; });
+      tot += c; o.s.forEach(function (n) { (occ[n] = occ[n] || []).push({ a: it.a, e: it.e, len: o.s.length }); });
+    });
+    return tot;
+  }
+  return res;
+}
 function seiriBuild(norm) {
   const toM = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -580,7 +757,7 @@ td.b{font-weight:bold}
 @media print{.y4{break-before:page;page-break-before:always;margin-top:0}.y4 .hint4{display:none}.y4 .cl4{flex-wrap:wrap;overflow:visible;gap:4px}.y4 .sl{flex:0 0 calc(11.11% - 4px);box-sizing:border-box;padding:2px;gap:2px;break-inside:avoid;border-width:1px}.y4 .sl.now,.y4 .sl.next{background:#fff;border-color:#ddd}.y4 .tm{font-size:16px}.y4 .tm small{font-size:10px}.y4 .ar{font-size:10px}.y4 .sc{font-size:13px;min-height:0;padding:1px 3px;border-width:2px;border-radius:5px}.y4 .sc small{font-size:9px}.y4 .sc.late{box-shadow:none}}
 @media print{#alerts,.nowl{display:none!important}.bx.soon,.bx.late{animation:none;box-shadow:none}.bigt tr.nowr td,.bigt tr.nextr td{background:none}.bigt tr.nowr td:first-child::after,.bigt tr.nextr td:first-child::after{content:none}}
 </style></head><body>
-<div class="bar">${norm.navJs ? `<button class="sec" onclick="${norm.navJs}(-1)">◀ 前の日</button><button class="sec" onclick="${norm.navJs}(0)">今日</button><button class="sec" onclick="${norm.navJs}(1)">次の日 ▶</button><input type="date" value="${norm.date}" onchange="${norm.navJs}(this.value)" style="font-size:15px;padding:4px">` : ''}<button onclick="window.print()">PDFにする／印刷</button><button id="fixBtn" style="background:#c62828">この席で確定</button><button class="sec" id="unfixBtn" style="display:none">確定をやめて組み直す</button><span id="fixNote" style="font-weight:bold;color:#c62828"></span><button class="sec" id="undoBtn" style="display:none" onclick="${norm.navJs ? norm.navJs + '(\'' + norm.date + '\')' : 'location.reload()'}">動かしたのを元に戻す</button><span class="hint">予約の枠をタップ →「ご来店」で薄くなります／「席の変更」で席の移動・追加・減らす、「時間短縮（帰った）」「時間変更」「予約キャンセル」もここからできます。長押しでつかんで動かすこともできます</span><button id="addBtn" style="background:#ff6d00">＋新規のお客さん</button><span id="upd"></span><button class="sec" id="shBtn">🔗 共有</button><span id="shSt" style="font-weight:bold"></span><button class="sec" onclick="${norm.reloadJs || 'location.reload()'}">${norm.child ? '読み直す' : '食べログノートに戻る'}</button></div>
+<div class="bar">${norm.navJs ? `<button class="sec" onclick="${norm.navJs}(-1)">◀ 前の日</button><button class="sec" onclick="${norm.navJs}(0)">今日</button><button class="sec" onclick="${norm.navJs}(1)">次の日 ▶</button><input type="date" value="${norm.date}" onchange="${norm.navJs}(this.value)" style="font-size:15px;padding:4px">` : ''}<button onclick="window.print()">PDFにする／印刷</button><button id="optBtn" style="background:#2e7d32">✨ 最適な配席にする</button><button id="fixBtn" style="background:#c62828">この席で確定</button><button class="sec" id="unfixBtn" style="display:none">確定をやめて組み直す</button><span id="fixNote" style="font-weight:bold;color:#c62828"></span><button class="sec" id="undoBtn" style="display:none" onclick="${norm.navJs ? norm.navJs + '(\'' + norm.date + '\')' : 'location.reload()'}">動かしたのを元に戻す</button><span class="hint">予約の枠をタップ →「ご来店」で薄くなります／「席の変更」で席の移動・追加・減らす、「時間短縮（帰った）」「時間変更」「予約キャンセル」もここからできます。長押しでつかんで動かすこともできます</span><button id="addBtn" style="background:#ff6d00">＋新規のお客さん</button><span id="upd"></span><button class="sec" id="shBtn">🔗 共有</button><span id="shSt" style="font-weight:bold"></span><button class="sec" onclick="${norm.reloadJs || 'location.reload()'}">${norm.child ? '読み直す' : '食べログノートに戻る'}</button></div>
 ${noSeat.length ? `<div style="background:#ffe9e9;border:2px solid #d00;border-radius:8px;padding:6px 10px;margin:6px 0;font-size:15px;font-weight:bold;color:#900;line-height:1.6">⚠ 席が決まっていない予約（未配席）${noSeat.length}組：${noSeat.map(b => esc(b.from.slice(0, 5)) + ' ' + esc(b.name.split(' ')[0]) + '様 ' + b.n + '名').join('　／　')}<br><span style="font-weight:normal;font-size:13px">下の表には入っていません。食べログノートで席を入れると表に出ます。</span></div>` : ''}<h1>① カウンター　${mo}月${da}日（${wd}）${arrange ? '' : '<span style="font-size:15px;color:#c45a00">　食べログのまま（並べ直しは当日だけ）</span>'}</h1>
 <div class="meta">${live.length}組 ${people}名　／　${esc(norm.made || '')} 時点の食べログノートから作成${norm.autoNote ? '（' + esc(norm.autoNote) + '）' : ''}　／　${arrange ? 'カウンターは時間そのまま・隣同士に並べ直し済み（食べログ側は書き換えていません）' : 'カウンターも食べログの席のままです'}</div>
 ${ok ? '' : '<div class="ng">※ この日はカウンターがいっぱいで、全員を隣同士に並べきれませんでした。赤い枠は元の席のままです。</div>'}
@@ -836,6 +1013,30 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     document.querySelectorAll('.plot .bx.ed').forEach(function(b){b.classList.remove('ed');});var x=document.querySelector('.edn');if(x)x.parentNode.removeChild(x);
     var u=document.getElementById('undoBtn');if(u)u.style.display='none';fixUi();rearm();saveLocal();shPush();alert('この席で確定しました。閉じて開き直しても、この並びで出ます'+(shPin()?'（共有中のタブレットすべて）':'（このiPadだけ）')+'。');};
   document.getElementById('unfixBtn').onclick=function(){if(!confirm('確定をやめて、席を最初から組み直しますか？'))return;fixSet(null);lsSet(MKEY,{});lsSet(PKEY,[]);shPush(function(){if(window.__seiriRedraw)window.__seiriRedraw();else if(window.__seiriGo)window.__seiriGo(DATE);else location.reload();});return;if(window.__seiriGo)window.__seiriGo(DATE);else location.reload();};
+  // ===== ✨ 最適な配席にする: 全員が入るきれいな並びを組み直して、そのまま確定（12/27 工藤さん）=====
+  var OPT=${seiriOpt.toString()};
+  document.getElementById('optBtn').onclick=function(){
+    if(!confirm('全員が入るように、席をいちばんきれいな並びに組み直して確定します。\\n来店済みの組と、もう時間が始まっている組は動かしません。\\nよろしいですか？'))return;
+    var ob=this;ob.disabled=true;ob.textContent='組み直し中…';setTimeout(function(){try{optRun();}finally{ob.disabled=false;ob.textContent='✨ 最適な配席にする';}},40);};
+  function optRun(){
+    var names=[];document.querySelectorAll('.plot').forEach(function(pl){rowsOf(pl).forEach(function(n){if(n!=='C0'&&names.indexOf(n)<0)names.push(n);});});
+    var arr=arrList(),cx=cxList(),td=isToday(),now=nowM(),list=[],byK={};
+    uniqBoxes().forEach(function(b){var k=b.getAttribute('data-k'),id=b.getAttribute('data-id');if(cx.indexOf(k)>=0||b.classList.contains('cxl'))return;
+      var a=+b.getAttribute('data-a'),e=+b.getAttribute('data-b');byK[k]={id:id,b:b};
+      list.push({k:k,a:a,e:e,n:+b.getAttribute('data-p')||1,seats:seatsOf(id),cs:b.getAttribute('data-cs')||'',q:b.getAttribute('data-q')||'',fix:arr.indexOf(k)>=0||(td&&a<=now),soft:arr.indexOf(k)<0});});
+    var r;try{r=OPT(list,names,{});}catch(err){alert('組み直しでエラーが出ました。今の並びのままです。\\n'+err);return;}
+    snap();var n=0;
+    list.forEach(function(x){var s=r.seats[x.k];if(!s||!s.length)return;var cur=seatsOf(byK[x.k].id);if(cur.slice().sort().join()!==s.slice().sort().join()||byK[x.k].b.classList.contains('park')){render(byK[x.k].id,s);n++;}});
+    edited();overlaps();arrPaint();trayPaint();
+    var ids=allIds(),seats={};Object.keys(ids).forEach(function(id){seats[ids[id]]=seatsOf(id);});
+    var d=new Date(Date.now()+9*3600e3);fixSet({at:(d.getUTCMonth()+1)+'/'+d.getUTCDate()+' '+d.getUTCHours()+':'+String(d.getUTCMinutes()).padStart(2,'0'),seats:seats});
+    document.querySelectorAll('.plot .bx.ed').forEach(function(b){b.classList.remove('ed');});var x=document.querySelector('.edn');if(x)x.parentNode.removeChild(x);
+    var u=document.getElementById('undoBtn');if(u)u.style.display='none';fixUi();rearm();setTimeout(function(){saveLocal();shPush();},80);
+    var nm=function(k){var b=byK[k]&&byK[k].b;return b?(b.getAttribute('data-fn')||'')+' 様 '+(b.getAttribute('data-p')||'')+'名 '+(b.getAttribute('data-t')||''):k;};
+    var msg='最適な並びにして、確定しました（'+n+'組の席を動かしました）。';
+    if(r.toC.length)msg+='\\n\\nテーブルが満席なので、カウンターにした組:\\n'+r.toC.map(nm).join('\\n');
+    if(r.left.length)msg+='\\n\\n席が足りず入りきらなかった組（赤い枠・手で直してください）:\\n'+r.left.map(nm).join('\\n');
+    alert(msg);}
   function openMenu(bx){var id=bx.getAttribute('data-id'),k=bx.getAttribute('data-k'),came=arrList().indexOf(k)>=0;
     var nm=bx.getAttribute('data-fn')||(bx.querySelector('.nm')||{}).textContent||'',p=+bx.getAttribute('data-p')||1,tt=bx.getAttribute('data-t')||'',q=bx.getAttribute('data-q')||'',tel=bx.getAttribute('data-tel')||'';
     var old=document.getElementById('sp');if(old)old.parentNode.removeChild(old);
