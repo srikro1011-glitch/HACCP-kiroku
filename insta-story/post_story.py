@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """コメドロボー三ノ宮 インスタストーリー自動投稿（毎日10:30 JST）
-認証はプロジェクトのNetwork secret（graph.instagram.com の Authorization ヘッダー）がプロキシで付く。
+認証はプロジェクトのNetwork secret（graph.facebook.com の Authorization ヘッダー、tsumugi-post-link のシステムユーザートークン）がプロキシで付く。
 使い方: python3 post_story.py [--dry] [--date 2027-01-05]
 """
 import sys, json, time, datetime, urllib.request, urllib.parse
 
 BASE = 'https://raw.githubusercontent.com/srikro1011-glitch/haccp-kiroku/claude/project-thread-n06tj4/insta-story/img/'
-API = 'https://graph.instagram.com/v21.0'
+API = 'https://graph.facebook.com/v21.0'
+IG = '17841416427078309'  # @komedorobo.2026
 # 休み（定休日の木曜以外）
 OFF = {'2026-12-31', '2027-01-01', '2027-01-02'}
 NENMATSU = {'2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'}
@@ -45,7 +46,7 @@ def call(method, path, params):
         raise RuntimeError(f"{e.code} {e.read().decode()[:500]}")
 
 def post(name):
-    c = call('POST', '/me/media', {'image_url': BASE + name + '.jpg', 'media_type': 'STORIES'})
+    c = call('POST', f'/{IG}/media', {'image_url': BASE + name + '.jpg', 'media_type': 'STORIES'})
     cid = c['id']
     for _ in range(20):
         st = call('GET', f'/{cid}', {'fields': 'status_code'}).get('status_code')
@@ -54,7 +55,7 @@ def post(name):
         if st == 'ERROR':
             raise RuntimeError(f'container error {name}')
         time.sleep(3)
-    return call('POST', '/me/media_publish', {'creation_id': cid})['id']
+    return call('POST', f'/{IG}/media_publish', {'creation_id': cid})['id']
 
 if __name__ == '__main__':
     args = sys.argv[1:]
@@ -67,8 +68,3 @@ if __name__ == '__main__':
         sys.exit(0)
     for name in p:
         print(name, '->', post(name))
-    try:  # トークンの期限を延ばす（60日）
-        r = call('GET', 'https://graph.instagram.com/refresh_access_token', {'grant_type': 'ig_refresh_token'})
-        print('token refreshed, expires_in', r.get('expires_in'))
-    except Exception as e:
-        print('token refresh failed:', e)
