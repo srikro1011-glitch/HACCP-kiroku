@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""コメドロボー三ノ宮 インスタストーリー自動投稿（毎日10:30 JST）
+"""コメドロボー三ノ宮 インスタストーリー自動投稿（毎日10:16 JST、1日3〜5枚）
 認証はプロジェクトのNetwork secret（graph.facebook.com の Authorization ヘッダー、tsumugi-post-link のシステムユーザートークン）がプロキシで付く。
 使い方: python3 post_story.py [--dry] [--date 2027-01-05]
 """
@@ -24,24 +24,34 @@ def items():
     # 18枚: 毎日ちがう品・ちがう型になる順番
     return [f"item_{'ABC'[(k // 6 + k) % 3]}{k % 6 + 1}" for k in range(18)]
 
+def is_off(x):
+    xs = x.isoformat()
+    return xs in OFF or (x.weekday() == 3 and xs not in THU_OPEN)
+
+def n_items(x):
+    # 1日3〜5枚: 営業日=案内1＋商品3（4枚）、休み=案内1＋商品2（3枚）、月曜=お店紹介5枚
+    xs = x.isoformat()
+    if is_off(x):
+        return 2
+    if is_shoukai(x) and xs not in NENMATSU:
+        return 0
+    return 3
+
 def plan(d):
     s = d.isoformat()
-    if s in NENMATSU and s in OFF:
-        return ['info_nenmatsu']
-    is_off = s in OFF or (d.weekday() == 3 and s not in THU_OPEN)
-    if is_off:
-        return ['info_oyasumi']
-    # 営業日の何日目か（休みを飛ばして数える）で商品を回す
-    n, x = 0, START
+    # これまでに使った商品の数（START から前日まで）で続きを回す
+    n, x = 1, START  # 1から＝12/29のテストで流した item_A1 は後回し
     while x < d:
-        xs = x.isoformat()
-        if not (xs in OFF or (x.weekday() == 3 and xs not in THU_OPEN)) and not is_shoukai(x):
-            n += 1
+        n += n_items(x)
         x += datetime.timedelta(days=1)
+    k = n_items(d)
+    goods = [items()[(n + i) % 18] for i in range(k)]
+    if is_off(d):
+        return (['info_nenmatsu'] if s in NENMATSU else ['info_oyasumi']) + goods
     if is_shoukai(d) and s not in NENMATSU:
         return [f'shoukai_{i}' for i in range(1, 6)]
     info = 'info_nenmatsu' if s in NENMATSU else 'info_yoyaku'
-    return [info, items()[n % 18]]
+    return [info] + goods
 
 def call(method, path, params):
     url = f"{path if path.startswith('http') else API + path}?{urllib.parse.urlencode(params)}"
