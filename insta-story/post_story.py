@@ -24,30 +24,40 @@ IDS = ['9333', '9415', '9547', '9566', '9653', '9709']
 # 文ちがい29枚（同じ写真で文を変えたもの）。値＝元の写真
 VARS = {'var_30':'h01','var_31':'h01','var_32':'h02','var_33':'h04','var_34':'h05','var_35':'h01','var_36':'h07','var_37':'h12','var_38':'h02','var_39':'h12',"var_01": "s1", "var_02": "s2", "var_03": "9333", "var_04": "9415", "var_05": "s2", "var_06": "s1", "var_07": "9415", "var_08": "9333", "var_09": "9333", "var_10": "9415", "var_11": "9547", "var_12": "9566", "var_13": "9653", "var_14": "9709", "var_15": "9653", "var_16": "9415", "var_17": "9547", "var_18": "9566", "var_19": "9333", "var_20": "9547", "var_21": "9709", "var_22": "9566", "var_23": "9333", "var_24": "s2", "var_25": "9333", "var_26": "9547", "var_27": "9566", "var_28": "9709", "var_29": "s2"}
 
-def pool():
-    # 商品18枚＋文ちがい29枚＝47枚。{名前: 元の写真}
+MAIN = [f'var_{i}' for i in range(30, 40)]  # 平岡さん写真の寄り＋説明文つき（毎日1枚目に必ず入れる）
+
+def pool(main=False):
+    # main=True: 主役10枚 / main=False: 商品18枚＋文ちがい29枚＝47枚。{名前: 元の写真}
     d = {f"item_{p}{i + 1}": IDS[i] for p in 'ABC' for i in range(6)}
     d.update(VARS)
-    return d
+    return {k: v for k, v in d.items() if (k in MAIN) == main}
 
-def sequence(k):
+def sequence(k, main=False):
     # k周目の並び（周ごとに順番をシャッフル、日付で決まるので毎回同じ結果）
     import random
-    names = sorted(pool())
-    random.Random(1000 + k).shuffle(names)
+    names = sorted(pool(main))
+    random.Random((2000 if main else 1000) + k).shuffle(names)
     return names
 
-def pick(pos, cnt):
+def pick(pos, cnt, main=False):
     # pos番目から、同じ写真がかぶらないように cnt 枚えらぶ。次の pos も返す
-    P = pool(); got, photos = [], set()
+    P = pool(main); got, photos = [], set()
     L = len(P)
     while len(got) < cnt:
-        name = sequence(pos // L)[pos % L]
+        name = sequence(pos // L, main)[pos % L]
         pos += 1
         if P[name] in photos:
             continue
         got.append(name); photos.add(P[name])
     return got, pos
+
+def pick_day(pa, pb, cnt):
+    # 1枚目は主役10枚から、残りは47枚から
+    if cnt == 0:
+        return [], pa, pb
+    a, pa = pick(pa, 1, True)
+    b, pb = pick(pb, cnt - 1)
+    return a + b, pa, pb
 
 def is_off(x):
     xs = x.isoformat()
@@ -65,11 +75,11 @@ def n_items(x):
 def plan(d):
     s = d.isoformat()
     # これまでに使った商品の数（START から前日まで）で続きを回す
-    pos, x = 0, START
+    pa, pb, x = 0, 0, START
     while x < d:
-        _, pos = pick(pos, n_items(x))
+        _, pa, pb = pick_day(pa, pb, n_items(x))
         x += datetime.timedelta(days=1)
-    goods, _ = pick(pos, n_items(d))
+    goods, _, _ = pick_day(pa, pb, n_items(d))
     if s == '2027-01-01':
         return ['info_shinnen'] + goods  # 元日だけ新年のあいさつ
     if is_off(d):
