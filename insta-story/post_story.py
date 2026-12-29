@@ -20,9 +20,34 @@ SHOUKAI_EXTRA = set()
 def is_shoukai(x):
     return x.weekday() == 0 or x.isoformat() in SHOUKAI_EXTRA
 
-def items():
-    # 18枚: 毎日ちがう品・ちがう型になる順番
-    return [f"item_{'ABC'[(k // 6 + k) % 3]}{k % 6 + 1}" for k in range(18)]
+IDS = ['9333', '9415', '9547', '9566', '9653', '9709']
+# 文ちがい29枚（同じ写真で文を変えたもの）。値＝元の写真
+VARS = {"var_01": "s1", "var_02": "s2", "var_03": "9333", "var_04": "9415", "var_05": "s2", "var_06": "s1", "var_07": "9415", "var_08": "9333", "var_09": "9333", "var_10": "9415", "var_11": "9547", "var_12": "9566", "var_13": "9653", "var_14": "9709", "var_15": "9653", "var_16": "9415", "var_17": "9547", "var_18": "9566", "var_19": "9333", "var_20": "9547", "var_21": "9709", "var_22": "9566", "var_23": "9333", "var_24": "s2", "var_25": "9333", "var_26": "9547", "var_27": "9566", "var_28": "9709", "var_29": "s2"}
+
+def pool():
+    # 商品18枚＋文ちがい29枚＝47枚。{名前: 元の写真}
+    d = {f"item_{p}{i + 1}": IDS[i] for p in 'ABC' for i in range(6)}
+    d.update(VARS)
+    return d
+
+def sequence(k):
+    # k周目の並び（周ごとに順番をシャッフル、日付で決まるので毎回同じ結果）
+    import random
+    names = sorted(pool())
+    random.Random(1000 + k).shuffle(names)
+    return names
+
+def pick(pos, cnt):
+    # pos番目から、同じ写真がかぶらないように cnt 枚えらぶ。次の pos も返す
+    P = pool(); got, photos = [], set()
+    L = len(P)
+    while len(got) < cnt:
+        name = sequence(pos // L)[pos % L]
+        pos += 1
+        if P[name] in photos:
+            continue
+        got.append(name); photos.add(P[name])
+    return got, pos
 
 def is_off(x):
     xs = x.isoformat()
@@ -40,12 +65,11 @@ def n_items(x):
 def plan(d):
     s = d.isoformat()
     # これまでに使った商品の数（START から前日まで）で続きを回す
-    n, x = 1, START  # 1から＝12/29のテストで流した item_A1 は後回し
+    pos, x = 0, START
     while x < d:
-        n += n_items(x)
+        _, pos = pick(pos, n_items(x))
         x += datetime.timedelta(days=1)
-    k = n_items(d)
-    goods = [items()[(n + i) % 18] for i in range(k)]
+    goods, _ = pick(pos, n_items(d))
     if s == '2027-01-01':
         return ['info_shinnen'] + goods  # 元日だけ新年のあいさつ
     if is_off(d):
