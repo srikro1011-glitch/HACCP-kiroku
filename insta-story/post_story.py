@@ -14,6 +14,11 @@ NENMATSU = {'2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'}
 # 祝日の木曜は営業（2027年の木曜の祝日。その都度確認）
 THU_OPEN = {'2027-02-11', '2027-04-29', '2027-09-23'}
 START = datetime.date(2026, 12, 30)
+# お店紹介5枚を流す日（毎週月曜。足したい日は SHOUKAI_EXTRA へ）。この日は商品の代わりにお店紹介
+SHOUKAI_EXTRA = set()
+
+def is_shoukai(x):
+    return x.weekday() == 0 or x.isoformat() in SHOUKAI_EXTRA
 
 def items():
     # 18枚: 毎日ちがう品・ちがう型になる順番
@@ -30,9 +35,11 @@ def plan(d):
     n, x = 0, START
     while x < d:
         xs = x.isoformat()
-        if not (xs in OFF or (x.weekday() == 3 and xs not in THU_OPEN)):
+        if not (xs in OFF or (x.weekday() == 3 and xs not in THU_OPEN)) and not is_shoukai(x):
             n += 1
         x += datetime.timedelta(days=1)
+    if is_shoukai(d) and s not in NENMATSU:
+        return [f'shoukai_{i}' for i in range(1, 6)]
     info = 'info_nenmatsu' if s in NENMATSU else 'info_yoyaku'
     return [info, items()[n % 18]]
 
