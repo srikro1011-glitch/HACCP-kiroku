@@ -46,6 +46,8 @@ def plan(d):
         x += datetime.timedelta(days=1)
     k = n_items(d)
     goods = [items()[(n + i) % 18] for i in range(k)]
+    if s == '2027-01-01':
+        return ['info_shinnen'] + goods  # 元日だけ新年のあいさつ
     if is_off(d):
         return (['info_nenmatsu'] if s in NENMATSU else ['info_oyasumi']) + goods
     if is_shoukai(d) and s not in NENMATSU:
