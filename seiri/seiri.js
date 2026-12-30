@@ -733,7 +733,7 @@ td.b{font-weight:bold}
 #alerts .lb{font-size:12px;font-weight:bold;padding:2px 8px;border-radius:99px;color:#fff}
 #alerts .lb.so{background:#ff8c00;color:#000}#alerts .lb.la{background:#e53935}#alerts .lb.fr{background:#2e7d32}
 #alerts .ch{font-size:15px;font-weight:bold;padding:6px 10px;border-radius:8px;border:2px solid;background:#fff;cursor:pointer}
-#alerts .ch.so{border-color:#ff8c00;color:#8a4b00}#alerts .ch.la{border-color:#e53935;color:#b71c1c}
+#alerts .ch.so{border-color:#ff8c00;color:#8a4b00}#alerts .lb.sh{background:#d50000;font-size:14px}#alerts .ch.sh{border-color:#d50000;color:#b71c1c;background:#ffebee}#alerts .ch.la{border-color:#e53935;color:#b71c1c}
 #alerts .fs{font-size:14px;background:#2b3a2d;border-radius:6px;padding:3px 8px}#alerts .tg{font-size:14px;font-weight:bold;padding:5px 10px;border-radius:8px;border:1px solid #fff;background:transparent;color:#fff;cursor:pointer}
 #alerts .nw{background:#fff8d6;color:#5a3d00;border-radius:8px;padding:4px 2px 4px 10px;font-size:14px;display:inline-flex;gap:4px;align-items:center}#alerts .nw.del{background:#ffe3e3;color:#8a0000}
 #alerts .nx{border:0;background:transparent;font-size:20px;line-height:1;cursor:pointer;color:inherit;padding:2px 8px}
@@ -851,6 +851,24 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       var yc=/^C/.test(y.s[0]),zc=/^C/.test(z.s[0]);if(yc!==zc)return;if(!yc&&capOf(z.s[0])<y.n)return;if(!yc&&capOf(y.s[0])<z.n)return;
       if(freeFor(m,z.s,y.a,y.e,[y.id,z.id])&&freeFor(m,y.s,z.a,z.e,[y.id,z.id,x.id])&&!(z.a<x.e&&x.a<z.e&&z.s.some(function(q){return x.s.indexOf(q)>=0;})))out.push(z);});
     return out.slice(0,1);}
+  function soonFree(m,o){var dur=Math.max(30,o.e-o.a),cs=o.b.getAttribute('data-cs')||'',c0=o.s.length&&o.s.every(function(q){return /^C/.test(q);}),rowsC=[],rowsT=[],sets=[],res=[],used={},out=[];
+    document.querySelectorAll('.plot').forEach(function(pl){rowsOf(pl).forEach(function(r){if(r==='C0')return;if(pl.classList.contains('pc'))rowsC.push(r);else rowsT.push(r);});});
+    var wantC=/カウンター/.test(cs)||(!/テーブル|個室/.test(cs)&&c0),wantT=/テーブル|個室/.test(cs)||(!/カウンター/.test(cs)&&!c0);if(!cs&&!o.s.length){wantC=true;wantT=true;}
+    if(wantC)for(var st=0;st+o.n<=rowsC.length;st++){if(o.n>=2&&st%2)continue;sets.push(rowsC.slice(st,st+o.n));}
+    if(wantT){rowsT.forEach(function(r){if(capOf(r)>=o.n)sets.push([r]);});if(o.n>=5&&o.n<=6)sets.push(['T7','T18']);if(o.n>=7&&o.n<=8)sets.push(['T6','T7','T18']);}
+    sets.forEach(function(c){if(!c.every(function(q){return rowsC.indexOf(q)>=0||rowsT.indexOf(q)>=0;}))return;var t=o.a;
+      for(var g=0;g<8&&t<o.a+180;g++){var hit=Object.keys(m).filter(function(k){var x=m[k];return k!==o.id&&x.a<t+dur&&t<x.e&&x.s.some(function(q){return c.indexOf(q)>=0;});});
+        if(!hit.length){res.push({c:c,t:t,w:c.reduce(function(s2,q){return s2+(/^C/.test(q)?1:capOf(q));},0)-o.n});return;}
+        t=Math.max.apply(null,hit.map(function(k){return m[k].e;}));}});
+    res.sort(function(p,q){return p.t-q.t||p.w-q.w;});res.forEach(function(r){if(out.length<2&&!used[r.c.join()]){used[r.c.join()]=1;out.push(r);}});return out;}
+  function shortList(){var m=dupInfo(),out=[],seen={},td=isToday(),nw=nowM(),live=function(o){return !o.arr&&(!td||o.e>nw);};
+    dupList().forEach(function(d){var x=d.x,y=d.y,mvF=(y.arr&&!x.arr)||(!x.arr&&x.a>y.a)?[x,y]:[y,x];
+      if(mvF.some(function(o){return !o.arr&&dupCands(m,o,[o.id]).length;})||dupSwaps(m,mvF[1],mvF[0]).length)return;
+      var o=mvF[0];if(!live(o)||seen[o.id])return;seen[o.id]=1;out.push({o:o,why:'席が足りない'});});
+    uniqBoxes().forEach(function(b){if(b.classList.contains('cxl'))return;var id=b.getAttribute('data-id');if(seen[id])return;
+      var o={id:id,b:b,a:+b.getAttribute('data-a'),e:+b.getAttribute('data-b'),n:+b.getAttribute('data-p')||1,s:seatsOf(id),arr:b.classList.contains('arr')};if(!live(o))return;
+      if(b.classList.contains('park')){seen[id]=1;out.push({o:o,why:'一時保管'});}else if(o.s.indexOf('C0')>=0){seen[id]=1;out.push({o:o,why:'非常席'});}});
+    out.forEach(function(p){p.fr=soonFree(m,p.o);});return out.sort(function(p,q){return p.o.a-q.o.a;});}
   function dupMove(id,seats){var b=boxesOf(id)[0];if(!b)return;snap();render(id,seats);edited();overlaps();if(typeof arrPaint==='function')arrPaint();trayPaint();}
   function dupOpen(){var old=document.getElementById('sp');if(old)old.parentNode.removeChild(old);
     var e=function(v){return String(v).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
@@ -1027,10 +1045,12 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var ob=this;ob.disabled=true;ob.textContent='組み直し中…';setTimeout(function(){try{optRun();}finally{ob.disabled=false;ob.textContent='✨ 最適な配席にする';}},40);};
   function optRun(){
     var names=[];document.querySelectorAll('.plot').forEach(function(pl){rowsOf(pl).forEach(function(n){if(n!=='C0'&&names.indexOf(n)<0)names.push(n);});});
-    var arr=arrList(),cx=cxList(),td=isToday(),now=nowM(),list=[],byK={};
+    var arr=arrList(),cx=cxList(),td=isToday(),now=nowM(),list=[],byK={},f0=fixGet(),hands=[];
     uniqBoxes().forEach(function(b){var k=b.getAttribute('data-k'),id=b.getAttribute('data-id');if(cx.indexOf(k)>=0||b.classList.contains('cxl'))return;
       var a=+b.getAttribute('data-a'),e=+b.getAttribute('data-b');byK[k]={id:id,b:b};
-      list.push({k:k,a:a,e:e,n:+b.getAttribute('data-p')||1,seats:seatsOf(id),cs:b.getAttribute('data-cs')||'',q:b.getAttribute('data-q')||'',fix:arr.indexOf(k)>=0||(td&&a<=now),soft:arr.indexOf(k)<0});});
+      var hand=!!(f0&&f0.seats&&f0.seats[k])&&!b.classList.contains('park')&&seatsOf(id).length>0&&seatsOf(id).slice().sort().join()!==f0.seats[k].slice().sort().join();
+      if(hand&&arr.indexOf(k)<0&&!(td&&a<=now))hands.push(k);
+      list.push({k:k,a:a,e:e,n:+b.getAttribute('data-p')||1,seats:seatsOf(id),cs:b.getAttribute('data-cs')||'',q:b.getAttribute('data-q')||'',fix:arr.indexOf(k)>=0||(td&&a<=now)||hand,soft:arr.indexOf(k)<0});});
     var r;try{r=OPT(list,names,{});}catch(err){alert('組み直しでエラーが出ました。今の並びのままです。\\n'+err);return;}
     snap();var n=0;
     list.forEach(function(x){var s=r.seats[x.k];if(!s||!s.length)return;var cur=seatsOf(byK[x.k].id);if(cur.slice().sort().join()!==s.slice().sort().join()||byK[x.k].b.classList.contains('park')){render(byK[x.k].id,s);n++;}});
@@ -1041,6 +1061,8 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var u=document.getElementById('undoBtn');if(u)u.style.display='none';fixUi();rearm();setTimeout(function(){saveLocal();shPush();},80);
     var nm=function(k){var b=byK[k]&&byK[k].b;return b?(b.getAttribute('data-fn')||'')+' 様 '+(b.getAttribute('data-p')||'')+'名 '+(b.getAttribute('data-t')||''):k;};
     var msg='最適な並びにして、確定しました（'+n+'組の席を動かしました）。';
+    var hk=hands.filter(function(k){var s=r.seats[k],c=seatsOf(byK[k].id);return s&&s.slice().sort().join()===c.slice().sort().join();});
+    if(hk.length)msg+='\\n\\n確定のあとに手で動かした組は、そのままにしました（'+hk.length+'組）。';
     if(r.toC.length)msg+='\\n\\nテーブルが満席なので、カウンターにした組:\\n'+r.toC.map(nm).join('\\n');
     if(r.noK&&r.noK.length)msg+='\\n\\n半個室の指定なのに、個室があいていなかった組（手で直してください）:\\n'+r.noK.map(nm).join('\\n');
     if(r.left.length)msg+='\\n\\n席が足りず入りきらなかった組（赤い枠・手で直してください）:\\n'+r.left.map(nm).join('\\n');
@@ -1226,6 +1248,8 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       h+=grp('la','la','未着',late.map(function(b){return '<button class="ch la" data-id="'+esc2(b.getAttribute('data-id'))+'">'+esc2(seatsOf(b.getAttribute('data-id')).join('+'))+' '+esc2(surname(b))+' 様 '+hm(+b.getAttribute('data-a'))+'</button>';}),'組');
       var fr=free.filter(function(f){return !f.nx;});
       h+='<span class="lb fr">いま空き '+emptyNow+'席</span>'+grp('fr','fr','30分以内に空く',fr.map(function(f){return '<span class="fs">'+esc2(f.s)+' '+hm(f.e)+'</span>';}),'席');}
+    var SL=[];try{SL=shortList();}catch(err){}
+    if(SL.length){h+='<span class="lb sh">席が足りない '+SL.length+'組</span>';SL.forEach(function(p){var o=p.o;h+='<button class="ch sh" data-id="'+esc2(o.id)+'">'+hm(o.a)+' '+esc2(surname(o.b))+' 様 '+o.n+'名（'+p.why+'）'+(p.fr.length?' → 早く空く席 '+p.fr.map(function(r){return esc2(r.c.join('+'))+' '+(r.t<=o.a?'いま空き':hm(r.t));}).join('・'):' → 空く席なし')+'</button>';});}
     var nd=ndList(),nvis=0;news.forEach(function(x,i){if(nd.indexOf(nid(x))>=0)return;nvis++;h+='<span class="nw '+x.t+'">'+(x.t==='new'?'新しい予約':'食べログでキャンセル')+'（'+esc2(x.at)+'）：'+esc2(x.s)+'<button class="nx" data-i="'+i+'" aria-label="消す">×</button></span>';});
     if(nvis>1)h+='<button class="nxa">通知をまとめて消す</button>';
     var dn=dupList().length;h+='<span class="rt"><button class="dupa'+(dn?' hot':'')+'">🔍 ダブり探し'+(dn?' '+dn+'件':'')+'</button><button class="adda">＋新規のお客さん</button><button class="und"'+(UNDO.length?'':' disabled')+'>↩ 1つ戻す</button>'+(today?'<button class="snd">'+(soundOn()?'🔔 音あり':'🔕 音なし')+'</button>':'')+'</span>';
@@ -1305,6 +1329,14 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
   document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible')return;
     if(!CHILD&&window.__seiriGo&&madeAge()>=2&&!busyUi()){window.__seiriAuto=true;window.__seiriGo(DATE);return;}shPull();updPaint();});
   clearInterval(window.__seiriSh);window.__seiriSh=setInterval(function(){if(shWantFull&&!busyUi()){full();return;}shPull();},5000);
+  var SEIRI_VER='1798602014437';
+  function verCheck(){var s=document.createElement('script');s.src='https://replus-tanaoroshi.vercel.app/seiri/ver.js?'+Date.now();
+    s.onerror=function(){s.parentNode&&s.parentNode.removeChild(s);};
+    s.onload=function(){s.parentNode&&s.parentNode.removeChild(s);var L=window.__seiriLatest;if(!L||L===SEIRI_VER||busyUi()||shBusy)return;
+      var t=0;try{t=+(sessionStorage.getItem('seiri-vr')||0);}catch(e){}if(Date.now()-t<600000)return;try{sessionStorage.setItem('seiri-vr',String(Date.now()));}catch(e){}
+      if(CHILD)location.reload();else if(window.__seiriGo){window.__seiriAuto=true;window.__seiriGo(DATE);}};
+    document.head.appendChild(s);}
+  clearInterval(window.__seiriVer);window.__seiriVer=setInterval(verCheck,120000);setTimeout(verCheck,8000);
   if(shPin()){shSt('🔗 共有中');setTimeout(shPull,200);}else if(!CHILD){shSt('⚠ 共有していません（来店チェックがほかのタブレットに出ません）→「🔗 共有」に暗証番号','#c62828');}
   var HOLD=500;
   function cancel(){clearTimeout(cur&&cur.ht);clearInterval(timer);if(cur){cur.bx.classList.remove('drag','held');cur.bx.style.transform='';}cur=null;}
