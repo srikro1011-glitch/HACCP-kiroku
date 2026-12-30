@@ -1003,8 +1003,12 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
       msg.push((b0.getAttribute('data-fn')||'')+' 様 '+(b0.getAttribute('data-p')||'')+'名 '+(b0.getAttribute('data-t')||'')+' → '+(b0.classList.contains('park')?'一時置き（空き席なし・下から席を選んでください）':seatsOf(id).join('+')));});
     if(msg.length){var m=document.querySelector('.meta');if(m){var el=document.createElement('div');el.className='nwn';el.innerHTML='🆕 確定のあとに入った予約（空いている席に入れました・オレンジの枠）<br>'+msg.map(function(t){return String(t).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}).join('<br>');m.parentNode.insertBefore(el,m.nextSibling);}}
     if(ch){overlaps();setTimeout(trayPaint,0);setTimeout(function(){if(typeof shPush==='function')shPush();},300);}})();
-  function saveLocal(){var mv={},pk=[];uniqBoxes().forEach(function(b){var k=b.getAttribute('data-k'),id=b.getAttribute('data-id'),cs=seatsOf(id).slice().sort();
-      if(BASE[k]&&cs.join()!==BASE[k].join())mv[k]=cs;if(b.classList.contains('park'))pk.push(k);});
+  // 画面を描いたときの席と一時置きを覚えておく。保存するときは、それから変わった組だけを書き換える
+  // （ほかのタブレットで動かされて、まだ描き直していない組を、古い画面の席で上書きしないため）
+  var DRAWN={},DPK={};function drawnSet(){DRAWN={};DPK={};uniqBoxes().forEach(function(b){var k=b.getAttribute('data-k');DRAWN[k]=seatsOf(b.getAttribute('data-id')).slice().sort().join();if(b.classList.contains('park'))DPK[k]=1;});}drawnSet();
+  function saveLocal(){var mv=lsGet(MKEY,{}),pk=lsGet(PKEY,[]);uniqBoxes().forEach(function(b){var k=b.getAttribute('data-k'),id=b.getAttribute('data-id'),cs=seatsOf(id).slice().sort(),pkd=b.classList.contains('park');
+      if(DRAWN[k]!==cs.join()){if(BASE[k]&&cs.join()!==BASE[k].join())mv[k]=cs;else delete mv[k];DRAWN[k]=cs.join();}
+      if(!!DPK[k]!==pkd){var i=pk.indexOf(k);if(pkd&&i<0)pk.push(k);if(!pkd&&i>=0)pk.splice(i,1);if(pkd)DPK[k]=1;else delete DPK[k];}});
     lsSet(MKEY,mv);lsSet(PKEY,pk);}
   (function(){var u=document.getElementById('undoBtn');if(u)u.onclick=function(){if(!confirm('手で動かした席と一時置きを、ぜんぶ元に戻しますか？'))return;var b=items();lsSet(MKEY,{});lsSet(PKEY,[]);UNDO.push({b:b,a:items()});shPush();if(window.__seiriRedraw)window.__seiriRedraw();else location.reload();};
     if(Object.keys(lsGet(MKEY,{})).length||lsGet(PKEY,[]).length)u.style.display='';})();
