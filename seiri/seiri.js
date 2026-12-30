@@ -11,6 +11,7 @@ function seiriOpt(list, names, opt) {
   var C = []; for (var i = 1; i <= 20; i++) if (has['C' + i]) C.push('C' + i);
   var hv = function (a) { return a.every(function (s) { return has[s]; }); };
   var isC = function (s) { return /^C([1-9]|1\d|20)$/.test(s); };
+  var KR = names.filter(function (s) { return /^個室/.test(s); }); // 個室（半個室の指定がある組だけに使う）
   var T2 = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T9'], T4 = ['T10', 'T11', 'T12', 'T13', 'T14', 'T15', 'T16', 'T17'];
   var B2 = [['T1', 'T2', 'T3', 'T4'], ['T5', 'T6', 'T7']];
   function runs(k) { var o = []; B2.forEach(function (bl) { for (var s = 0; s + k <= bl.length; s++) o.push(bl.slice(s, s + k)); }); return o; }
@@ -41,6 +42,7 @@ function seiriOpt(list, names, opt) {
     var b = x.b, cur = x.cur, onC = cur.length && cur.every(isC), wantT = /テーブル|個室/.test(b.cs || '') || /テーブル/.test(b.q || '');
     x.fix = false; x.toC = [];
     x.c = onC ? cCands(b.n, 0) : tCands(b);
+    if (!onC && /個室/.test(b.cs || '') && KR.length) x.c = KR.map(function (k) { return { s: [k], c: 0 }; }).concat(x.c.map(function (o) { return { s: o.s, c: o.c + 10 }; })); // 半個室の指定は個室を先に
     x.sp = onC && b.n >= 2 && b.n <= C.length; // 満席でつながった席がない時だけ、近くの席に分けて座る
     var ck = cur.slice().sort().join();
     if (!x.c.some(function (o) { return o.s.slice().sort().join() === ck; })) x.c.push({ s: cur, c: 15 });
@@ -163,6 +165,7 @@ function seiriOpt(list, names, opt) {
   res.ms = Date.now() - T0;
   fixed.forEach(function (x) { res.seats[x.k] = x.cur.slice(); });
   items.forEach(function (x) { if (res.seats[x.k].slice().sort().join() !== x.cur.slice().sort().join()) res.moved++; });
+  res.noK = items.filter(function (x) { return /個室/.test(x.b.cs || '') && !res.seats[x.k].some(function (n) { return /^個室/.test(n); }); }).map(function (x) { return x.k; });
   function score(pick, list2) { // 置いた結果の点数（同じ物差しで比べる）
     var occ = {}, tot = 0;
     fixed.forEach(function (x) { x.cur.forEach(function (n) { (occ[n] = occ[n] || []).push({ a: x.a, e: x.e, len: x.cur.length }); }); });
@@ -1039,6 +1042,7 @@ ${reqs.length ? `<table class="p3t"><tr><th>時間</th><th>お名前</th><th>人
     var nm=function(k){var b=byK[k]&&byK[k].b;return b?(b.getAttribute('data-fn')||'')+' 様 '+(b.getAttribute('data-p')||'')+'名 '+(b.getAttribute('data-t')||''):k;};
     var msg='最適な並びにして、確定しました（'+n+'組の席を動かしました）。';
     if(r.toC.length)msg+='\\n\\nテーブルが満席なので、カウンターにした組:\\n'+r.toC.map(nm).join('\\n');
+    if(r.noK&&r.noK.length)msg+='\\n\\n半個室の指定なのに、個室があいていなかった組（手で直してください）:\\n'+r.noK.map(nm).join('\\n');
     if(r.left.length)msg+='\\n\\n席が足りず入りきらなかった組（赤い枠・手で直してください）:\\n'+r.left.map(nm).join('\\n');
     alert(msg);}
   function openMenu(bx){var id=bx.getAttribute('data-id'),k=bx.getAttribute('data-k'),came=arrList().indexOf(k)>=0;
